@@ -21,8 +21,18 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Configurar Android SDK y licencias
+        run: |
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "sdk.dir=$SDK_DIR" > local.properties
+          SDK_BIN="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDK_BIN" ]; then
+            SDK_BIN="$(command -v sdkmanager || true)"
+          fi
+          if [ -n "$SDK_BIN" ]; then
+            yes | "$SDK_BIN" --sdk_root="$SDK_DIR" --licenses || true
+            "$SDK_BIN" --sdk_root="$SDK_DIR" "platforms;android-34" "build-tools;34.0.0" || true
+          fi
 
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
