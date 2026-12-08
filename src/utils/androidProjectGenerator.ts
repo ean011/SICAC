@@ -81,7 +81,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${safeAppName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/*.apk
 `
   );
 
@@ -459,7 +459,8 @@ class MainActivity : AppCompatActivity() {
             android:layout_height="48dp"
             android:layout_marginTop="20dp"
             android:backgroundTint="@color/brand_primary"
-            android:paddingHorizontal="24dp"
+            android:paddingLeft="24dp"
+            android:paddingRight="24dp"
             android:text="@string/retry_button"
             android:textColor="#FFFFFF" />
     </LinearLayout>

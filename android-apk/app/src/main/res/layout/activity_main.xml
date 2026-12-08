@@ -53,7 +53,8 @@
             android:layout_height="48dp"
             android:layout_marginTop="20dp"
             android:backgroundTint="@color/brand_primary"
-            android:paddingHorizontal="24dp"
+            android:paddingLeft="24dp"
+            android:paddingRight="24dp"
             android:text="@string/retry_button"
             android:textColor="#FFFFFF" />
     </LinearLayout>
