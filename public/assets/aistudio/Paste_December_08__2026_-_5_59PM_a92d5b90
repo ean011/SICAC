@@ -1,0 +1,1686 @@
+const NOMBRE_HOJA_USUARIOS = "USUARIOS DOMICILIOS";
+const NOMBRE_HOJA_CARGAS = "CARGAS_COMBUSTIBLE";
+const NOMBRE_HOJA_QUINCENAS = "QUINCENAS";
+const NOMBRE_HOJA_SCRIP = "scrip";
+const NOMBRE_HOJA_DOMICILIO = "DOMICILIO";
+const NOMBRE_HOJA_CUPONES = "CUPONES";
+const NOMBRE_HOJA_ADMINS = "ADMINS";
+const NOMBRE_HOJA_BIDONES = "ASIGNACIONES_BIDON";
+const ADMIN_DNI_PRINCIPAL = "29563793";
+const ADMIN_DNIS_BASE = [ADMIN_DNI_PRINCIPAL, "101010"];
+
+const CACHE_MEMORIA_ = {
+  hojas: {},
+  bloquesQuincenas: null
+};
+
+function limpiarCacheMemoria_() {
+  CACHE_MEMORIA_.hojas = {};
+  CACHE_MEMORIA_.bloquesQuincenas = null;
+}
+
+function obtenerValoresHojaCache_(ss, nombreHoja, filaInicio, colInicio, numFilas, numCols) {
+  const fIni = Math.max(1, Number(filaInicio || 1));
+  const cIni = Math.max(1, Number(colInicio || 1));
+  const fCant = Math.max(0, Number(numFilas || 0));
+  const cCant = Math.max(0, Number(numCols || 0));
+  const clave = `${nombreHoja}__${fIni}_${cIni}_${fCant}_${cCant}`;
+
+  if (Object.prototype.hasOwnProperty.call(CACHE_MEMORIA_.hojas, clave)) {
+    return CACHE_MEMORIA_.hojas[clave];
+  }
+
+  const hoja = ss.getSheetByName(nombreHoja);
+  if (!hoja) {
+    CACHE_MEMORIA_.hojas[clave] = [];
+    return [];
+  }
+
+  const lastRow = hoja.getLastRow();
+  const lastCol = hoja.getLastColumn();
+  if (lastRow < fIni || lastCol < cIni) {
+    CACHE_MEMORIA_.hojas[clave] = [];
+    return [];
+  }
+
+  const filasReales = fCant > 0 ? Math.min(fCant, lastRow - fIni + 1) : (lastRow - fIni + 1);
+  const colsReales = cCant > 0 ? Math.min(cCant, lastCol - cIni + 1) : (lastCol - cIni + 1);
+  if (filasReales <= 0 || colsReales <= 0) {
+    CACHE_MEMORIA_.hojas[clave] = [];
+    return [];
+  }
+
+  const vals = hoja.getRange(fIni, cIni, filasReales, colsReales).getValues();
+  CACHE_MEMORIA_.hojas[clave] = vals;
+  return vals;
+}
+
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile("Index")
+    .setTitle("Control de Combustible")
+    .addMetaTag("viewport", "width=device-width, initial-scale=1.0")
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function getSpreadsheet_() {
+  return SpreadsheetApp.getActiveSpreadsheet();
+}
+
+function normalizarDni(dni) {
+  return String(dni || "").replace(/\D/g, "").trim();
+}
+
+function normalizarPatente(pat) {
+  return String(pat || "").toUpperCase().replace(/[^A-Z0-9]/g, "").trim();
+}
+
+function normalizarTexto(txt) {
+  return String(txt || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .trim();
+}
+
+function parseNumero(val) {
+  if (typeof val === "number") return isNaN(val) ? 0 : val;
+  if (val === null || val === undefined || val === "") return 0;
+  let str = String(val).replace(/[^\d,.-]/g, "").trim();
+  if (!str || str === "-" || str === "." || str === ",") return 0;
+  if (str.includes(",") && str.includes(".")) {
+    if (str.lastIndexOf(",") > str.lastIndexOf(".")) {
+      str = str.replace(/\./g, "").replace(",", ".");
+    } else {
+      str = str.replace(/,/g, "");
+    }
+  } else if (str.includes(",")) {
+    str = str.replace(",", ".");
+  }
+  const n = parseFloat(str);
+  return isNaN(n) ? 0 : n;
+}
+
+function formatearFechaCorto(fecha) {
+  if (!(fecha instanceof Date) || isNaN(fecha.getTime())) return "";
+  const d = String(fecha.getDate()).padStart(2, "0");
+  const m = String(fecha.getMonth() + 1).padStart(2, "0");
+  const y = fecha.getFullYear();
+  return `${d}/${m}/${y}`;
+}
+
+function parsearFechaFlexible(valor) {
+  if (valor instanceof Date && !isNaN(valor.getTime())) return valor;
+  if (!valor) return null;
+  const s = String(valor).trim();
+  const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (m) {
+    const dia = parseInt(m[1], 10);
+    const mes = parseInt(m[2], 10) - 1;
+    let anio = parseInt(m[3], 10);
+    if (anio < 100) anio += 2000;
+    const hh = m[4] ? parseInt(m[4], 10) : 12;
+    const mm = m[5] ? parseInt(m[5], 10) : 0;
+    const ss = m[6] ? parseInt(m[6], 10) : 0;
+    return new Date(anio, mes, dia, hh, mm, ss);
+  }
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+function esEstadoBaja(estado) {
+  const est = normalizarTexto(estado);
+  return est === "BAJA" || est.startsWith("BAJA ") || est.includes("INACTIVO");
+}
+
+function esGrupoElectrogenoTexto(texto) {
+  const t = normalizarTexto(texto);
+  return t.includes("GRUPO") || t.includes("ELECTROGENO");
+}
+
+function esExcluidoDeQuincenaTexto(texto) {
+  const t = normalizarTexto(texto);
+  return t.includes("BIDON") || t.includes("GRUPO") || t.includes("ELECTROGENO") || t.includes("NO SUMA EN QUINCENA");
+}
+
+function parsearTipoRemitoR(remitoRaw) {
+  const s = String(remitoRaw || "").trim().toUpperCase();
+  const m = s.match(/^(RR|R)\s*[-:]?\s*([A-Z0-9\-\/]+)$/);
+  if (!m) return null;
+  return {
+    prefijo: m[1],
+    numero: m[2],
+    completo: `${m[1]} ${m[2]}`
+  };
+}
+
+function obtenerHojaOCrear(ss, nombre, encabezados) {
+  let hoja = ss.getSheetByName(nombre);
+  if (!hoja) {
+    hoja = ss.insertSheet(nombre);
+    if (encabezados && encabezados.length > 0) {
+      hoja.appendRow(encabezados);
+    }
+  }
+  return hoja;
+}
+
+function obtenerPermisosAdmin(ss, dni) {
+  const dniLimpio = normalizarDni(dni);
+  const esPrincipal = dniLimpio === ADMIN_DNI_PRINCIPAL;
+  if (esPrincipal) {
+    return {
+      esAdmin: true,
+      esPrincipal: true,
+      puedeCupones: true,
+      puedeBidones: true,
+      puedeCancelarBidones: true,
+      puedeAsignarAdm: true,
+      puedeFlota: true
+    };
+  }
+
+  const hoja = ss.getSheetByName(NOMBRE_HOJA_ADMINS);
+  if (hoja && hoja.getLastRow() >= 2) {
+    const datos = obtenerValoresHojaCache_(ss, NOMBRE_HOJA_ADMINS, 2, 1, hoja.getLastRow() - 1, Math.min(7, hoja.getLastColumn()));
+    for (let i = 0; i < datos.length; i++) {
+      const dFila = normalizarDni(datos[i][0]);
+      if (dFila === dniLimpio) {
+        const activo = normalizarTexto(datos[i][2] || "SI") !== "NO";
+        if (!activo) break;
+        return {
+          esAdmin: true,
+          esPrincipal: false,
+          puedeCupones: normalizarTexto(datos[i][3] || "SI") === "SI",
+          puedeBidones: normalizarTexto(datos[i][4] || "SI") === "SI",
+          puedeCancelarBidones: normalizarTexto(datos[i][5] || "SI") === "SI",
+          puedeAsignarAdm: normalizarTexto(datos[i][6] || "NO") === "SI",
+          puedeFlota: true
+        };
+      }
+    }
+  }
+
+  if (ADMIN_DNIS_BASE.includes(dniLimpio)) {
+    return {
+      esAdmin: true,
+      esPrincipal: false,
+      puedeCupones: true,
+      puedeBidones: true,
+      puedeCancelarBidones: true,
+      puedeAsignarAdm: false,
+      puedeFlota: true
+    };
+  }
+
+  return {
+    esAdmin: false,
+    esPrincipal: false,
+    puedeCupones: false,
+    puedeBidones: false,
+    puedeCancelarBidones: false,
+    puedeAsignarAdm: false,
+    puedeFlota: false
+  };
+}
+
+function detectarColumnasUsuarios_(ss, hUsr) {
+  let idxPass = 1;
+  let idxCorreo = 2;
+  if (hUsr && hUsr.getLastRow() >= 1) {
+    const cols = Math.max(6, Math.min(10, hUsr.getLastColumn()));
+    const headers = obtenerValoresHojaCache_(ss, NOMBRE_HOJA_USUARIOS, 1, 1, 1, cols)[0] || [];
+    for (let c = 0; c < headers.length; c++) {
+      const h = normalizarTexto(headers[c]);
+      if (h.includes("CORREO") || h.includes("MAIL") || h.includes("GMAIL")) idxCorreo = c;
+      if (h.includes("PASS") || h.includes("CONTRA") || h.includes("CLAVE")) idxPass = c;
+    }
+  }
+  return { idxPass: idxPass, idxCorreo: idxCorreo };
+}
+
+function verificarEstadoCuentaEnPlanillas(ss, dniLimpio) {
+  let encontrado = false;
+  let tieneActivo = false;
+  let tieneBaja = false;
+  let nombre = "";
+  let estadoPrincipal = "";
+  const patentes = [];
+  const patentesGrupo = [];
+
+  const hQuin = ss.getSheetByName(NOMBRE_HOJA_QUINCENAS);
+  if (hQuin && hQuin.getLastRow() >= 6) {
+    const vals = obtenerValoresHojaCache_(ss, NOMBRE_HOJA_QUINCENAS, 6, 1, hQuin.getLastRow() - 5, 5);
+    for (let i = 0; i < vals.length; i++) {
+      const pat = normalizarPatente(vals[i][0]);
+      const nom = String(vals[i][1] || "").trim();
+      const d = normalizarDni(vals[i][2]);
+      const area = String(vals[i][3] || "").trim();
+      if (d === dniLimpio) {
+        encontrado = true;
+        if (!nombre && nom) nombre = nom;
+        if (esEstadoBaja(area)) {
+          tieneBaja = true;
+        } else {
+          tieneActivo = true;
+          if (!estadoPrincipal) estadoPrincipal = area || "ACTIVO";
+          if (pat && !patentes.includes(pat)) patentes.push(pat);
+          if (pat && esGrupoElectrogenoTexto(area) && !patentesGrupo.includes(pat)) {
+            patentesGrupo.push(pat);
+          }
+        }
+      }
+    }
+  }
+
+  const hDom = ss.getSheetByName(NOMBRE_HOJA_DOMICILIO);
+  if (hDom && hDom.getLastRow() >= 2) {
+    const valsDom = obtenerValoresHojaCache_(ss, NOMBRE_HOJA_DOMICILIO, 2, 1, hDom.getLastRow() - 1, Math.min(4, hDom.getLastColumn()));
+    for (let i = 0; i < valsDom.length; i++) {
+      const pat = normalizarPatente(valsDom[i][0]);
+      const nom = String(valsDom[i][1] || "").trim();
+      const d = normalizarDni(valsDom[i][2]);
+      const est = String(valsDom[i][3] || "").trim();
+      if (d === dniLimpio) {
+        encontrado = true;
+        if (!nombre && nom) nombre = nom;
+        if (esEstadoBaja(est)) {
+          tieneBaja = true;
+        } else {
+          tieneActivo = true;
+          if (!estadoPrincipal) estadoPrincipal = est || "DOMICILIOS";
+          if (pat && !patentes.includes(pat)) patentes.push(pat);
+        }
+      }
+    }
+  }
+
+  const hUsr = ss.getSheetByName(NOMBRE_HOJA_USUARIOS);
+  const colsUsr = detectarColumnasUsuarios_(ss, hUsr);
+  let filaUsuario = -1;
+  let correo = "";
+  let password = "";
+  let foto = "";
+  if (hUsr && hUsr.getLastRow() >= 2) {
+    const maxColUsr = Math.max(6, Math.min(10, hUsr.getLastColumn()));
+    const valsUsr = obtenerValoresHojaCache_(ss, NOMBRE_HOJA_USUARIOS, 2, 1, hUsr.getLastRow() - 1, maxColUsr);
+    for (let i = 0; i < valsUsr.length; i++) {
+      const d = normalizarDni(valsUsr[i][0]);
+      if (d === dniLimpio) {
+        encontrado = true;
+        filaUsuario = i + 2;
+        let valPass = String(valsUsr[i][colsUsr.idxPass] || "").trim();
+        let valCorreo = String(valsUsr[i][colsUsr.idxCorreo] || "").trim();
+        if (valPass.includes("@") && !valCorreo.includes("@")) {
+          const tmp = valPass;
+          valPass = valCorreo;
+          valCorreo = tmp;
+        }
+        password = valPass;
+        correo = valCorreo;
+        if (!nombre) nombre = String(valsUsr[i][3] || "").trim();
+        const estUsr = String(valsUsr[i][4] || "").trim();
+        foto = String(valsUsr[i][5] || "").trim();
+        if (esEstadoBaja(estUsr)) {
+          tieneBaja = true;
+        } else if (estUsr) {
+          tieneActivo = true;
+          if (!estadoPrincipal) estadoPrincipal = estUsr;
+        }
+        break;
+      }
+    }
+  }
+
+  const perms = obtenerPermisosAdmin(ss, dniLimpio);
+  const bloqueadoPorBaja = !perms.esPrincipal && (tieneBaja && !tieneActivo);
+
+  return {
+    encontrado: encontrado || perms.esAdmin,
+    bloqueadoPorBaja: bloqueadoPorBaja,
+    filaUsuario: filaUsuario,
+    idxPass: colsUsr.idxPass,
+    idxCorreo: colsUsr.idxCorreo,
+    correo: correo,
+    password: password,
+    nombre: nombre,
+    estado: estadoPrincipal || (perms.esPrincipal ? "PRODUCCION" : "ACTIVO"),
+    foto: foto,
+    patentes: patentes,
+    patentesGrupo: patentesGrupo
+  };
+}
+
+function verificarDNI(dni) {
+  try {
+    limpiarCacheMemoria_();
+    const ss = getSpreadsheet_();
+    if (!ss) return { status: "ERROR", mensaje: "No se pudo abrir la planilla vinculada." };
+    const dniLimpio = normalizarDni(dni);
+    if (!dniLimpio) return { status: "ERROR", mensaje: "DNI inválido." };
+
+    const info = verificarEstadoCuentaEnPlanillas(ss, dniLimpio);
+    if (info.bloqueadoPorBaja) {
+      return {
+        status: "BAJA",
+        mensaje: `La cuenta del DNI ${dniLimpio} figura en estado BAJA y no tiene acceso al sistema.`
+      };
+    }
+
+    if (!info.encontrado) {
+      return {
+        status: "ERROR",
+        mensaje: `El DNI ${dniLimpio} no figura habilitado en el padrón.`
+      };
+    }
+
+    if (info.correo && info.password) {
+      return { status: "EXISTENTE", correo: info.correo };
+    }
+    return { status: "NUEVO" };
+  } catch (e) {
+    return { status: "ERROR", mensaje: "Error al verificar DNI: " + e.message };
+  }
+}
+
+function registrarUsuario(dni, correo, password) {
+  try {
+    limpiarCacheMemoria_();
+    const ss = getSpreadsheet_();
+    const dniLimpio = normalizarDni(dni);
+    const correoLimpio = String(correo || "").trim().toLowerCase();
+    const passLimpia = String(password || "").trim();
+    if (!dniLimpio || !correoLimpio || !passLimpia) {
+      return { ok: false, mensaje: "Completa DNI, correo y contraseña." };
+    }
+
+    const info = verificarEstadoCuentaEnPlanillas(ss, dniLimpio);
+    if (info.bloqueadoPorBaja) {
+      return { ok: false, mensaje: `La cuenta del DNI ${dniLimpio} figura en estado BAJA y no puede registrarse ni ingresar.` };
+    }
+    if (!info.encontrado) {
+      return { ok: false, mensaje: `El DNI ${dniLimpio} no está habilitado.` };
+    }
+
+    const hUsr = obtenerHojaOCrear(ss, NOMBRE_HOJA_USUARIOS, ["DNI", "CONTRASEÑA", "CORREO", "NOMBRE", "ESTADO", "FOTO"]);
+    const colsUsr = detectarColumnasUsuarios_(ss, hUsr);
+    if (info.filaUsuario > 0) {
+      hUsr.getRange(info.filaUsuario, colsUsr.idxPass + 1).setValue(passLimpia);
+      hUsr.getRange(info.filaUsuario, colsUsr.idxCorreo + 1).setValue(correoLimpio);
+      if (info.nombre) hUsr.getRange(info.filaUsuario, 4).setValue(info.nombre);
+      if (info.estado) hUsr.getRange(info.filaUsuario, 5).setValue(info.estado);
+    } else {
+      const nuevaFila = ["", "", "", info.nombre || "", info.estado || "ACTIVO", ""];
+      nuevaFila[0] = dniLimpio;
+      nuevaFila[colsUsr.idxPass] = passLimpia;
+      nuevaFila[colsUsr.idxCorreo] = correoLimpio;
+      hUsr.appendRow(nuevaFila);
+    }
+
+    limpiarCacheMemoria_();
+    return construirRespuestaDashboard(ss, dniLimpio);
+  } catch (e) {
+    return { ok: false, mensaje: "Error al registrar usuario: " + e.message };
+  }
+}
+
+function iniciarSesion(dni, password) {
+  try {
+    limpiarCacheMemoria_();
+    const ss = getSpreadsheet_();
+    if (!ss) return { ok: false, mensaje: "No se pudo conectar con la planilla." };
+    const dniLimpio = normalizarDni(dni);
+    const passIngresada = String(password || "").trim();
+    if (!dniLimpio || !passIngresada) {
+      return { ok: false, mensaje: "Ingresa DNI y contraseña." };
+    }
+
+    const info = verificarEstadoCuentaEnPlanillas(ss, dniLimpio);
+    if (info.bloqueadoPorBaja) {
+      return { ok: false, mensaje: `Acceso denegado: la cuenta del DNI ${dniLimpio} figura en estado BAJA.` };
+    }
+    if (!info.encontrado) {
+      return { ok: false, mensaje: `El DNI ${dniLimpio} no está registrado o habilitado.` };
+    }
+    if (!info.password) {
+      return { ok: false, mensaje: "La cuenta aún no tiene contraseña creada. Volvé atrás para activarla." };
+    }
+    if (String(info.password).trim() !== passIngresada) {
+      return { ok: false, mensaje: "Contraseña incorrecta." };
+    }
+
+    return construirRespuestaDashboard(ss, dniLimpio);
+  } catch (e) {
+    return { ok: false, mensaje: "Error al iniciar sesión: " + (e && e.stack ? e.stack : e.message) };
+  }
+}
+
+function restablecerPassword(dni, correo, nuevaPassword) {
+  try {
+    limpiarCacheMemoria_();
+    const ss = getSpreadsheet_();
+    const dniLimpio = normalizarDni(dni);
+    const correoLimpio = String(correo || "").trim().toLowerCase();
+    const nuevaPass = String(nuevaPassword || "").trim();
+    if (!dniLimpio || !correoLimpio || !nuevaPass) {
+      return { ok: false, mensaje: "Completa todos los campos." };
+    }
+
+    const info = verificarEstadoCuentaEnPlanillas(ss, dniLimpio);
+    if (info.bloqueadoPorBaja) {
+      return { ok: false, mensaje: `La cuenta del DNI ${dniLimpio} figura en estado BAJA y no puede restablecer clave.` };
+    }
+    if (info.filaUsuario <= 0 || String(info.correo || "").trim().toLowerCase() !== correoLimpio) {
+      return { ok: false, mensaje: "El correo electrónico no coincide con el asociado al DNI." };
+    }
+
+    const hUsr = ss.getSheetByName(NOMBRE_HOJA_USUARIOS);
+    const colsUsr = detectarColumnasUsuarios_(ss, hUsr);
+    hUsr.getRange(info.filaUsuario, colsUsr.idxPass + 1).setValue(nuevaPass);
+    limpiarCacheMemoria_();
+    return construirRespuestaDashboard(ss, dniLimpio);
+  } catch (e) {
+    return { ok: false, mensaje: "Error al restablecer contraseña: " + e.message };
+  }
+}
+
+function obtenerDatosPorDni(dni) {
+  try {
+    limpiarCacheMemoria_();
+    const ss = getSpreadsheet_();
+    const dniLimpio = normalizarDni(dni);
+    if (!dniLimpio) return { ok: false, mensaje: "DNI inválido." };
+    const info = verificarEstadoCuentaEnPlanillas(ss, dniLimpio);
+    if (info.bloqueadoPorBaja) {
+      return { ok: false, mensaje: `Tu cuenta (DNI ${dniLimpio}) pasó a estado BAJA y se cerró el acceso.` };
+    }
+    return construirRespuestaDashboard(ss, dniLimpio);
+  } catch (e) {
+    return { ok: false, mensaje: "Error al refrescar datos: " + (e && e.stack ? e.stack : e.message) };
+  }
+}
+
+function obtenerCatalogoPatentes_(ss) {
+  const mapa = {};
+  const hQuin = ss.getSheetByName(NOMBRE_HOJA_QUINCENAS);
+  if (hQuin && hQuin.getLastRow() >= 6) {
+    const vals = obtenerValoresHojaCache_(ss, NOMBRE_HOJA_QUINCENAS, 6, 1, hQuin.getLastRow() - 5, 5);
+    for (let i = 0; i < vals.length; i++) {
+      const pat = normalizarPatente(vals[i][0]);
+      if (!pat) continue;
+      mapa[pat] = {
+        patente: pat,
+        nombre: String(vals[i][1] || "").trim(),
+        dni: normalizarDni(vals[i][2]),
+        estado: String(vals[i][3] || "").trim(),
+        autorizado: parseNumero(vals[i][4])
+      };
+    }
+  }
+
+  const hDom = ss.getSheetByName(NOMBRE_HOJA_DOMICILIO);
+  if (hDom && hDom.getLastRow() >= 2) {
+    const valsDom = obtenerValoresHojaCache_(ss, NOMBRE_HOJA_DOMICILIO, 2, 1, hDom.getLastRow() - 1, Math.min(4, hDom.getLastColumn()));
+    for (let i = 0; i < valsDom.length; i++) {
+      const pat = normalizarPatente(valsDom[i][0]);
+      if (!pat) continue;
+      if (!mapa[pat]) {
+        mapa[pat] = {
+          patente: pat,
+          nombre: String(valsDom[i][1] || "").trim(),
+          dni: normalizarDni(valsDom[i][2]),
+          estado: String(valsDom[i][3] || "DOMICILIOS").trim(),
+          autorizado: 0
+        };
+      } else {
+        if (!mapa[pat].nombre && valsDom[i][1]) mapa[pat].nombre = String(valsDom[i][1]).trim();
+        if (!mapa[pat].dni && valsDom[i][2]) mapa[pat].dni = normalizarDni(valsDom[i][2]);
+      }
+    }
+  }
+
+  return Object.keys(mapa).sort().map(k => mapa[k]);
+}
+
+function leerAsignacionesBidon_(ss, filtroDni) {
+  const hBid = ss.getSheetByName(NOMBRE_HOJA_BIDONES);
+  const lista = [];
+  if (!hBid || hBid.getLastRow() < 2) return lista;
+
+  const maxCol = Math.min(12, hBid.getLastColumn());
+  const datos = obtenerValoresHojaCache_(ss, NOMBRE_HOJA_BIDONES, 2, 1, hBid.getLastRow() - 1, maxCol);
+  for (let i = 0; i < datos.length; i++) {
+    const idBidon = String(datos[i][0] || `ASIG-${i + 1}`).trim();
+    const dni = normalizarDni(datos[i][1]);
+    if (!dni) continue;
+    if (filtroDni && dni !== filtroDni) continue;
+
+    const litrosAsignados = parseNumero(datos[i][2]);
+    const litrosConsumidos = parseNumero(datos[i][3]);
+    const litrosDisponibles = Math.max(0, litrosAsignados - litrosConsumidos);
+    const combustible = String(datos[i][4] || "Bidón / Grupo").trim();
+    const areaMotivo = String(datos[i][5] || "").trim();
+    const estado = String(datos[i][6] || (litrosDisponibles > 0 ? "PENDIENTE" : "RENDIDO")).trim().toUpperCase();
+    const fechaAsig = parsearFechaFlexible(datos[i][7]) || new Date();
+    const remitoRend = String(datos[i][8] || "").trim();
+    const activadoUnaVez = normalizarTexto(datos[i][11] || "") === "SI" || estado === "ACTIVADO_PENDIENTE_RENDICION";
+
+    let litrosGrupo = 0;
+    let litrosBidon = 0;
+    const mG = areaMotivo.match(/GRUPO[:\s]+([0-9]+(?:[.,][0-9]+)?)/i);
+    const mB = areaMotivo.match(/BID[ÓO]N[:\s]+([0-9]+(?:[.,][0-9]+)?)/i);
+    if (mG || mB) {
+      if (mG) litrosGrupo = parseNumero(mG[1]);
+      if (mB) litrosBidon = parseNumero(mB[1]);
+    } else if (esGrupoElectrogenoTexto(combustible) || esGrupoElectrogenoTexto(areaMotivo)) {
+      litrosGrupo = litrosDisponibles;
+    } else {
+      litrosBidon = litrosDisponibles;
+    }
+
+    lista.push({
+      filaIdx: i + 2,
+      idBidon: idBidon,
+      dni: dni,
+      litrosAsignados: litrosAsignados,
+      litrosConsumidos: litrosConsumidos,
+      litrosDisponibles: litrosDisponibles,
+      litrosGrupo: litrosGrupo,
+      litrosBidon: litrosBidon,
+      combustible: combustible,
+      areaMotivo: areaMotivo,
+      estado: estado,
+      activadoUnaVez: activadoUnaVez,
+      fechaAsigStr: formatearFechaCorto(fechaAsig),
+      remitoRendicion: remitoRend
+    });
+  }
+  return lista.reverse();
+}
+
+function leerCuponesUsuario_(ss, dniLimpio) {
+  const hCup = ss.getSheetByName(NOMBRE_HOJA_CUPONES);
+  const todos = [];
+  const disponibles = [];
+  if (!hCup || hCup.getLastRow() < 2) return { todos: todos, disponibles: disponibles };
+
+  const maxCol = Math.min(10, hCup.getLastColumn());
+  const datos = obtenerValoresHojaCache_(ss, NOMBRE_HOJA_CUPONES, 2, 1, hCup.getLastRow() - 1, maxCol);
+  for (let i = 0; i < datos.length; i++) {
+    const idCup = String(datos[i][0] || `CUP-${i + 1}`).trim();
+    const dni = normalizarDni(datos[i][1]);
+    if (dni !== dniLimpio) continue;
+
+    const litrosTot = parseNumero(datos[i][2]);
+    const litrosUsados = parseNumero(datos[i][3]);
+    const litrosDisp = Math.max(0, litrosTot - litrosUsados);
+    const monto = parseNumero(datos[i][4]);
+    const combustible = String(datos[i][5] || "Cupón Combustible").trim();
+    const motivo = String(datos[i][6] || "").trim();
+    const estado = String(datos[i][7] || (litrosDisp > 0 ? "DISPONIBLE" : "USADO")).trim().toUpperCase();
+    const sinDescuento = normalizarTexto(datos[i][8] || "NO") === "NO";
+    const fecha = parsearFechaFlexible(datos[i][9]) || new Date();
+    const mKey = `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, "0")}`;
+    const qTag = fecha.getDate() <= 15 ? "Q1" : "Q2";
+
+    const obj = {
+      filaIdx: i + 2,
+      filaCupon: estado === "DISPONIBLE" && litrosDisp > 0 ? i + 2 : 0,
+      cuponIdx: -1,
+      origenHoja: NOMBRE_HOJA_CUPONES,
+      idCupon: idCup,
+      dni: dni,
+      litros: litrosTot,
+      litrosDisponibles: litrosDisp,
+      monto: monto,
+      combustible: combustible,
+      motivo: motivo,
+      estado: estado,
+      sinDescuento: sinDescuento,
+      fecha: formatearFechaCorto(fecha),
+      claveQuincena: `${mKey}-${qTag}`
+    };
+
+    if (estado === "DISPONIBLE" && litrosDisp > 0) {
+      obj.cuponIdx = disponibles.length;
+      disponibles.push(obj);
+    }
+    todos.push(obj);
+  }
+  return { todos: todos, disponibles: disponibles };
+}
+
+function detectarColumnasBloqueQuincena_(filaSub, colBloqueInicio, lastCol) {
+  let litCol = -1;
+  let restCol = -1;
+  for (let off = 0; off < 4 && (colBloqueInicio + off) < lastCol; off++) {
+    const sub = normalizarTexto(filaSub[colBloqueInicio + off]);
+    if (sub.includes("LITROS") && !sub.includes("RESTANTE") && !sub.includes("AUTORIZADO")) {
+      litCol = colBloqueInicio + off;
+    } else if (sub.includes("RESTANTE")) {
+      restCol = colBloqueInicio + off;
+    }
+  }
+  if (litCol < 0 && (colBloqueInicio + 1) < lastCol) litCol = colBloqueInicio + 1;
+  if (restCol < 0 && (colBloqueInicio + 2) < lastCol) restCol = colBloqueInicio + 2;
+  return { litCol: litCol, restCol: restCol };
+}
+
+function obtenerBloquesQuincenas_(ss, hQuin) {
+  if (CACHE_MEMORIA_.bloquesQuincenas) {
+    return CACHE_MEMORIA_.bloquesQuincenas;
+  }
+  const lastCol = hQuin ? hQuin.getLastColumn() : 0;
+  if (!hQuin || lastCol < 6) {
+    CACHE_MEMORIA_.bloquesQuincenas = [];
+    return [];
+  }
+  const filaDesde = obtenerValoresHojaCache_(ss, NOMBRE_HOJA_QUINCENAS, 2, 1, 1, lastCol)[0] || [];
+  const filaHasta = obtenerValoresHojaCache_(ss, NOMBRE_HOJA_QUINCENAS, 3, 1, 1, lastCol)[0] || [];
+  const filaSub = obtenerValoresHojaCache_(ss, NOMBRE_HOJA_QUINCENAS, 5, 1, 1, lastCol)[0] || [];
+  const bloques = [];
+
+  for (let c = 5; c < lastCol; c++) {
+    const fDes = parsearFechaFlexible(filaDesde[c]);
+    const fHas = parsearFechaFlexible(filaHasta[c]);
+    if (fDes && fHas) {
+      const cols = detectarColumnasBloqueQuincena_(filaSub, c, lastCol);
+      bloques.push({
+        colInicio: c,
+        litCol: cols.litCol,
+        restCol: cols.restCol,
+        inicio: new Date(fDes.getFullYear(), fDes.getMonth(), fDes.getDate(), 0, 0, 0),
+        fin: new Date(fHas.getFullYear(), fHas.getMonth(), fHas.getDate(), 23, 59, 59)
+      });
+    }
+  }
+  CACHE_MEMORIA_.bloquesQuincenas = bloques;
+  return bloques;
+}
+
+function obtenerBloqueParaFecha_(ss, hQuin, fechaReferencia, bloquesCache) {
+  const bloques = bloquesCache || obtenerBloquesQuincenas_(ss, hQuin);
+  const fRef = fechaReferencia instanceof Date && !isNaN(fechaReferencia.getTime()) ? fechaReferencia : new Date();
+
+  for (let i = 0; i < bloques.length; i++) {
+    if (fRef >= bloques[i].inicio && fRef <= bloques[i].fin) {
+      return bloques[i];
+    }
+  }
+
+  const dia = fRef.getDate();
+  const mes = fRef.getMonth();
+  const anio = fRef.getFullYear();
+  for (let i = 0; i < bloques.length; i++) {
+    const fDes = bloques[i].inicio;
+    if (fDes.getMonth() === mes && fDes.getFullYear() === anio) {
+      if ((dia <= 15 && fDes.getDate() <= 15) || (dia > 15 && fDes.getDate() > 15)) {
+        return bloques[i];
+      }
+    }
+  }
+
+  return null;
+}
+
+function calcularSaldoDesdeFilasQuincena_(datos, bloqueActivo, patList, dniLimpio) {
+  let autorizado = 0;
+  let consumido = 0;
+  let restantes = 0;
+  let encontrado = false;
+  let tieneFilaPosterior36 = false;
+
+  for (let i = 0; i < datos.length; i++) {
+    const numeroFilaReal = i + 6;
+    const pat = normalizarPatente(datos[i][0]);
+    const dFila = normalizarDni(datos[i][2]);
+    const area = String(datos[i][3] || "").trim();
+    if (esEstadoBaja(area) || esExcluidoDeQuincenaTexto(area)) continue;
+
+    const coincide = (pat && patList.includes(pat)) || (dFila && dniLimpio && dFila === dniLimpio);
+    if (!coincide) continue;
+
+    encontrado = true;
+    const esPosterior36 = numeroFilaReal > 36;
+    if (esPosterior36) tieneFilaPosterior36 = true;
+
+    const autFila = parseNumero(datos[i][4]);
+    autorizado += autFila;
+
+    if (bloqueActivo) {
+      const litCol = bloqueActivo.litCol;
+      const restCol = bloqueActivo.restCol;
+      const consFila = (litCol >= 0 && litCol < datos[i].length) ? parseNumero(datos[i][litCol]) : 0;
+      consumido += consFila;
+
+      if (esPosterior36) {
+        if (restCol >= 0 && restCol < datos[i].length && datos[i][restCol] !== "" && datos[i][restCol] !== null) {
+          restantes += parseNumero(datos[i][restCol]);
+        } else {
+          restantes += (autFila - consFila);
+        }
+      } else {
+        if (restCol >= 0 && restCol < datos[i].length && datos[i][restCol] !== "" && datos[i][restCol] !== null) {
+          restantes += Math.max(0, parseNumero(datos[i][restCol]));
+        } else {
+          restantes += Math.max(0, autFila - consFila);
+        }
+      }
+    } else {
+      restantes += autFila;
+    }
+  }
+
+  return {
+    autorizado: Number(autorizado.toFixed(2)),
+    consumido: Number(consumido.toFixed(2)),
+    restantes: Number(restantes.toFixed(2)),
+    encontrado: encontrado,
+    esFilaPosterior36: tieneFilaPosterior36
+  };
+}
+
+function obtenerSaldoQuincenaActual_(ss, patentesMovil, dniLimpio, fechaReferencia) {
+  try {
+    const hQuin = ss.getSheetByName(NOMBRE_HOJA_QUINCENAS);
+    if (!hQuin || hQuin.getLastRow() < 6) {
+      return { autorizado: 0, consumido: 0, restantes: 0, encontrado: false, esFilaPosterior36: false };
+    }
+
+    const patList = Array.isArray(patentesMovil) ? patentesMovil : [];
+    const bloques = obtenerBloquesQuincenas_(ss, hQuin);
+    const bloqueActivo = obtenerBloqueParaFecha_(ss, hQuin, fechaReferencia || new Date(), bloques);
+
+    const lastRow = hQuin.getLastRow();
+    const lastCol = Math.max(11, hQuin.getLastColumn());
+    const datos = obtenerValoresHojaCache_(ss, NOMBRE_HOJA_QUINCENAS, 6, 1, lastRow - 5, lastCol);
+
+    return calcularSaldoDesdeFilasQuincena_(datos, bloqueActivo, patList, dniLimpio);
+  } catch (e) {
+    return { autorizado: 0, consumido: 0, restantes: 0, encontrado: false, esFilaPosterior36: false };
+  }
+}
+
+function leerHistorialCargasMovil_(ss, patentesMovil, dniLimpio) {
+  const cargas = [];
+  const remitosVistos = {};
+
+  const hCargas = ss.getSheetByName(NOMBRE_HOJA_CARGAS);
+  if (hCargas && hCargas.getLastRow() >= 2) {
+    const maxColC = Math.min(11, hCargas.getLastColumn());
+    const vals = obtenerValoresHojaCache_(ss, NOMBRE_HOJA_CARGAS, 2, 1, hCargas.getLastRow() - 1, maxColC);
+    for (let i = 0; i < vals.length; i++) {
+      const fecha = parsearFechaFlexible(vals[i][0]);
+      if (!fecha) continue;
+      const dom = normalizarPatente(vals[i][1]);
+      const dFila = normalizarDni(vals[i][2]);
+      const comb = String(vals[i][3] || "Combustible").trim();
+      const lit = parseNumero(vals[i][4]);
+      const monto = parseNumero(vals[i][5]);
+      const remito = String(vals[i][6] || "S/R").trim();
+      const km = parseNumero(vals[i][7]);
+      const motivo = String(vals[i][8] || "").trim();
+      const fueraAut = normalizarTexto(vals[i][9] || "NO") === "SI";
+      const sinDesc = normalizarTexto(vals[i][10] || "NO") === "SI";
+
+      const coincide = (dom && patentesMovil.includes(dom)) || (dFila && dniLimpio && dFila === dniLimpio);
+      if (!coincide) continue;
+
+      const noQuincena = esExcluidoDeQuincenaTexto(comb) || esExcluidoDeQuincenaTexto(motivo);
+      if (remito && remito !== "S/R") remitosVistos[remito.toUpperCase()] = true;
+
+      cargas.push({
+        fechaMs: fecha.getTime(),
+        fechaStr: formatearFechaCorto(fecha),
+        dominio: dom || "-",
+        combustible: comb,
+        litros: lit,
+        monto: noQuincena ? 0 : monto,
+        remito: remito,
+        km: km,
+        kmRecorridos: 0,
+        motivo: motivo,
+        fueraAutorizados: fueraAut,
+        sinDescuento: sinDesc,
+        noQuincena: noQuincena,
+        cubiertoPorCupon: false,
+        montoCubiertoCupon: 0
+      });
+    }
+  }
+
+  const hScrip = ss.getSheetByName(NOMBRE_HOJA_SCRIP);
+  if (hScrip && hScrip.getLastRow() >= 2 && patentesMovil.length > 0) {
+    const maxColS = Math.min(7, hScrip.getLastColumn());
+    const valsS = obtenerValoresHojaCache_(ss, NOMBRE_HOJA_SCRIP, 2, 1, hScrip.getLastRow() - 1, maxColS);
+    for (let i = 0; i < valsS.length; i++) {
+      const fecha = parsearFechaFlexible(valsS[i][0]);
+      if (!fecha) continue;
+      const remito = String(valsS[i][1] || "S/R").trim();
+      const dom = normalizarPatente(valsS[i][2]);
+      const comb = String(valsS[i][3] || "Combustible").trim();
+      const lit = parseNumero(valsS[i][4]);
+      const monto = parseNumero(valsS[i][5]);
+      const km = parseNumero(valsS[i][6]);
+
+      if (!dom || !patentesMovil.includes(dom)) continue;
+      if (remito && remito !== "S/R" && remitosVistos[remito.toUpperCase()]) continue;
+
+      const noQuincena = esExcluidoDeQuincenaTexto(comb);
+      cargas.push({
+        fechaMs: fecha.getTime(),
+        fechaStr: formatearFechaCorto(fecha),
+        dominio: dom,
+        combustible: comb,
+        litros: lit,
+        monto: noQuincena ? 0 : monto,
+        remito: remito,
+        km: km,
+        kmRecorridos: 0,
+        motivo: "",
+        fueraAutorizados: false,
+        sinDescuento: false,
+        noQuincena: noQuincena,
+        cubiertoPorCupon: false,
+        montoCubiertoCupon: 0
+      });
+    }
+  }
+
+  cargas.sort((a, b) => a.fechaMs - b.fechaMs);
+  let kmPrevioPorPatente = {};
+  let kmTotal = 0;
+  let ultimoKm = 0;
+
+  for (let i = 0; i < cargas.length; i++) {
+    const c = cargas[i];
+    if (c.km > 0) {
+      ultimoKm = Math.max(ultimoKm, c.km);
+      const prev = kmPrevioPorPatente[c.dominio] || 0;
+      if (prev > 0 && c.km > prev) {
+        c.kmRecorridos = c.km - prev;
+        kmTotal += c.kmRecorridos;
+      }
+      kmPrevioPorPatente[c.dominio] = c.km;
+    }
+  }
+
+  return {
+    cargas: cargas.reverse(),
+    kmTotal: kmTotal,
+    ultimoKm: ultimoKm
+  };
+}
+
+function construirPeriodos_(ss, patentesMovil, dniLimpio, cargas, cuponesTodos) {
+  const mesesNombres = [
+    "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+    "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
+  ];
+  const mapaMeses = {};
+
+  const asegurarMes = (anio, mesIdx) => {
+    const mKey = `${anio}-${String(mesIdx + 1).padStart(2, "0")}`;
+    if (!mapaMeses[mKey]) {
+      const crearSub = (titulo, subtitulo) => ({
+        titulo: titulo,
+        subtitulo: subtitulo,
+        cantidadRemitos: 0,
+        totalLitros: 0,
+        totalMonto: 0,
+        totalMontoCupon: 0,
+        totalKmRecorridos: 0,
+        litrosRestantes: 0,
+        items: [],
+        cupones: []
+      });
+      mapaMeses[mKey] = {
+        mKey: mKey,
+        anio: anio,
+        mesIdx: mesIdx,
+        nombreMes: `${mesesNombres[mesIdx]} ${anio}`,
+        q1: crearSub("1ª Quincena", "Del 1 al 15"),
+        q2: crearSub("2ª Quincena", "Del 16 al fin de mes"),
+        mes: crearSub("Mes Completo", `${mesesNombres[mesIdx]} ${anio}`)
+      };
+    }
+    return mapaMeses[mKey];
+  };
+
+  const hoy = new Date();
+  asegurarMes(hoy.getFullYear(), hoy.getMonth());
+
+  cargas.forEach(item => {
+    const f = new Date(item.fechaMs);
+    const mObj = asegurarMes(f.getFullYear(), f.getMonth());
+    const qKey = f.getDate() <= 15 ? "q1" : "q2";
+
+    [mObj[qKey], mObj.mes].forEach(b => {
+      b.items.push(item);
+      if (!item.noQuincena) {
+        b.cantidadRemitos += 1;
+        b.totalLitros += Number(item.litros || 0);
+        b.totalMonto += Number(item.monto || 0);
+        b.totalKmRecorridos += Number(item.kmRecorridos || 0);
+      }
+    });
+  });
+
+  cuponesTodos.forEach(cup => {
+    const partes = String(cup.claveQuincena || "").split("-");
+    if (partes.length >= 2) {
+      const anio = parseInt(partes[0], 10);
+      const mesIdx = parseInt(partes[1], 10) - 1;
+      const qKey = partes[2] === "Q2" ? "q2" : "q1";
+      const mObj = asegurarMes(anio, mesIdx);
+      [mObj[qKey], mObj.mes].forEach(b => {
+        b.cupones.push(cup);
+        if (!cup.sinDescuento) {
+          b.totalMontoCupon += Number(cup.monto || 0);
+        }
+      });
+    }
+  });
+
+  const hQuin = ss.getSheetByName(NOMBRE_HOJA_QUINCENAS);
+  const patList = Array.isArray(patentesMovil) ? patentesMovil : [];
+  const bloques = (hQuin && hQuin.getLastRow() >= 6) ? obtenerBloquesQuincenas_(ss, hQuin) : [];
+  const datosQuin = (hQuin && hQuin.getLastRow() >= 6)
+    ? obtenerValoresHojaCache_(ss, NOMBRE_HOJA_QUINCENAS, 6, 1, hQuin.getLastRow() - 5, Math.max(11, hQuin.getLastColumn()))
+    : [];
+
+  const clavesOrdenadas = Object.keys(mapaMeses).sort().reverse();
+  const periodos = clavesOrdenadas.map(k => {
+    const mObj = mapaMeses[k];
+    if (datosQuin.length > 0) {
+      const fechaQ1 = new Date(mObj.anio, mObj.mesIdx, 10, 12, 0, 0);
+      const fechaQ2 = new Date(mObj.anio, mObj.mesIdx, 20, 12, 0, 0);
+      const bloqueQ1 = obtenerBloqueParaFecha_(ss, hQuin, fechaQ1, bloques);
+      const bloqueQ2 = obtenerBloqueParaFecha_(ss, hQuin, fechaQ2, bloques);
+      const saldoQ1 = calcularSaldoDesdeFilasQuincena_(datosQuin, bloqueQ1, patList, dniLimpio);
+      const saldoQ2 = calcularSaldoDesdeFilasQuincena_(datosQuin, bloqueQ2, patList, dniLimpio);
+
+      mObj.q1.litrosRestantes = saldoQ1.restantes;
+      mObj.q2.litrosRestantes = saldoQ2.restantes;
+      mObj.mes.litrosRestantes = Number((saldoQ1.restantes + saldoQ2.restantes).toFixed(2));
+    } else {
+      mObj.q1.litrosRestantes = 0;
+      mObj.q2.litrosRestantes = 0;
+      mObj.mes.litrosRestantes = 0;
+    }
+    return mObj;
+  });
+
+  const quincenasAnteriores = [];
+
+  periodos.forEach(p => {
+    ["q2", "q1"].forEach(qk => {
+      const b = p[qk];
+      if (b.cantidadRemitos > 0 || b.totalLitros > 0) {
+        quincenasAnteriores.push({
+          titulo: `${b.titulo} · ${p.nombreMes}`,
+          desde: qk === "q1" ? `01/${String(p.mesIdx + 1).padStart(2, "0")}` : `16/${String(p.mesIdx + 1).padStart(2, "0")}`,
+          hasta: qk === "q1" ? `15/${String(p.mesIdx + 1).padStart(2, "0")}` : `31/${String(p.mesIdx + 1).padStart(2, "0")}`,
+          litros: b.totalLitros,
+          restantes: b.litrosRestantes,
+          monto: b.totalMonto
+        });
+      }
+    });
+  });
+
+  return {
+    periodos: periodos,
+    quincenasAnteriores: quincenasAnteriores.slice(0, 6)
+  };
+}
+
+function construirRespuestaDashboard(ss, dniLimpio, mensajeAdminExtra) {
+  limpiarCacheMemoria_();
+  const info = verificarEstadoCuentaEnPlanillas(ss, dniLimpio);
+  if (info.bloqueadoPorBaja) {
+    return { ok: false, mensaje: `La cuenta del DNI ${dniLimpio} figura en estado BAJA y no puede ingresar.` };
+  }
+
+  const perms = obtenerPermisosAdmin(ss, dniLimpio);
+  const patentesMovil = info.patentes.filter(p => !info.patentesGrupo.includes(p));
+  const saldoQuin = obtenerSaldoQuincenaActual_(ss, patentesMovil, dniLimpio, new Date());
+  const hist = leerHistorialCargasMovil_(ss, info.patentes, dniLimpio);
+
+  const hoy = new Date();
+  const inicioQuinActualMs = (hoy.getDate() <= 15
+    ? new Date(hoy.getFullYear(), hoy.getMonth(), 1, 0, 0, 0)
+    : new Date(hoy.getFullYear(), hoy.getMonth(), 16, 0, 0, 0)).getTime();
+
+  let litrosMovilCargadosEnQuincena = 0;
+  hist.cargas.forEach(c => {
+    if (!c.noQuincena && !c.fueraAutorizados && c.fechaMs >= inicioQuinActualMs) {
+      litrosMovilCargadosEnQuincena += Number(c.litros || 0);
+    }
+  });
+
+  const litrosAutorizados = Number(saldoQuin.autorizado || 0);
+  const consumidoEfectivo = Math.max(Number(saldoQuin.consumido || 0), litrosMovilCargadosEnQuincena);
+  const litrosRestantesMovil = saldoQuin.esFilaPosterior36
+    ? Math.max(0, Number(saldoQuin.restantes || 0))
+    : Math.max(0, litrosAutorizados - consumidoEfectivo);
+
+  const asignacionesUsuario = leerAsignacionesBidon_(ss, dniLimpio)
+    .filter(b => b.estado !== "RENDIDO" && b.estado !== "ANULADO" && b.litrosDisponibles > 0);
+  const litrosBidonTotal = asignacionesUsuario.reduce((acc, b) => acc + Number(b.litrosDisponibles || 0), 0);
+  const requiereRendicionPendiente = asignacionesUsuario.some(b => b.activadoUnaVez);
+
+  const cupData = leerCuponesUsuario_(ss, dniLimpio);
+  const perData = construirPeriodos_(ss, patentesMovil, dniLimpio, hist.cargas, cupData.todos);
+
+  const estNorm = normalizarTexto(info.estado);
+  const veMontos = estNorm.includes("PRODUCCION") || estNorm.includes("DOMICILIO");
+
+  return {
+    ok: true,
+    mensajeAdmin: mensajeAdminExtra || "",
+    esAdmin: perms.esAdmin,
+    esAdminPrincipal: perms.esPrincipal,
+    puedeOtorgarAdm: perms.puedeAsignarAdm,
+    permisosAdm: perms,
+    catalogoPatentes: perms.esAdmin ? obtenerCatalogoPatentes_(ss) : [],
+    bidonesAsignadosAdmin: perms.esAdmin ? leerAsignacionesBidon_(ss, "") : [],
+    indiceInicial: 0,
+    periodos: perData.periodos,
+    quincenasAnteriores: perData.quincenasAnteriores,
+    usuario: {
+      dni: dniLimpio,
+      nombre: info.nombre || "USUARIO HABILITADO",
+      correo: info.correo || "",
+      estado: info.estado || "ACTIVO",
+      combustible: info.estado || "ACTIVO",
+      foto: info.foto || "",
+      patentes: info.patentes,
+      patentesGrupoElectrogeno: info.patentesGrupo,
+      tieneGrupoElectrogeno: info.patentesGrupo.length > 0 || asignacionesUsuario.some(a => a.litrosGrupo > 0),
+      veMontos: veMontos,
+      habilitadoCarga: !info.bloqueadoPorBaja,
+      litrosAutorizados: litrosAutorizados,
+      litrosConsumidosQuincena: consumidoEfectivo,
+      litrosRestantes: litrosRestantesMovil,
+      litrosRestantesTotal: litrosRestantesMovil,
+      litrosBidon: litrosBidonTotal,
+      requiereRendicionPendiente: requiereRendicionPendiente,
+      bidonesDisponibles: asignacionesUsuario,
+      cuponesDisponibles: cupData.disponibles,
+      kmRecorridosTotal: hist.kmTotal,
+      ultimoKm: hist.ultimoKm
+    }
+  };
+}
+
+function generarTokenReloj15s(dni, dominioIngresado, tipoCarga, litrosGrupoPed, litrosBidonPed) {
+  try {
+    limpiarCacheMemoria_();
+    const ss = getSpreadsheet_();
+    const dniLimpio = normalizarDni(dni);
+    if (!dniLimpio) return { ok: false, mensaje: "DNI inválido." };
+
+    const info = verificarEstadoCuentaEnPlanillas(ss, dniLimpio);
+    if (info.bloqueadoPorBaja) {
+      return { ok: false, mensaje: `La cuenta del DNI ${dniLimpio} figura en estado BAJA y no puede pedir carga.` };
+    }
+
+    const tipo = String(tipoCarga || "MOVIL").toUpperCase();
+    const ahora = Date.now();
+    const venceEn = ahora + 15000;
+    const token = `${tipo}-${dniLimpio}-${String(ahora).slice(-6)}`;
+
+    if (tipo === "GRUPO_Y_BIDON" || tipo === "BIDON" || tipo === "GRUPO") {
+      const asignaciones = leerAsignacionesBidon_(ss, dniLimpio)
+        .filter(b => b.estado !== "RENDIDO" && b.estado !== "ANULADO" && b.litrosDisponibles > 0);
+      const totalDisp = asignaciones.reduce((acc, b) => acc + b.litrosDisponibles, 0);
+      const totalGrupo = asignaciones.reduce((acc, b) => acc + b.litrosGrupo, 0);
+      const totalBidon = asignaciones.reduce((acc, b) => acc + b.litrosBidon, 0);
+
+      if (totalDisp <= 0) {
+        return { ok: false, mensaje: "No tenés asignación de Grupo / Bidón pendiente autorizada por ADM." };
+      }
+
+      const asigActiva = asignaciones[0];
+      if (asigActiva.activadoUnaVez) {
+        return {
+          ok: false,
+          requiereRendicion: true,
+          asignacionActiva: asigActiva,
+          mensaje: "Ya activaste esta carga una vez. Debés rendir el número de remito (R / RR) antes de volver a activarla."
+        };
+      }
+
+      const hBid = ss.getSheetByName(NOMBRE_HOJA_BIDONES);
+      if (hBid && asigActiva.filaIdx >= 2) {
+        hBid.getRange(asigActiva.filaIdx, 7).setValue("ACTIVADO_PENDIENTE_RENDICION");
+        hBid.getRange(asigActiva.filaIdx, 12).setValue("SI");
+      }
+
+      const movilAsociado = info.patentes[0] || normalizarPatente(dominioIngresado) || "SIN PATENTE";
+
+      return {
+        ok: true,
+        tipo: "GRUPO_Y_BIDON",
+        segundos: 15,
+        venceEn: venceEn,
+        token: token,
+        dni: dniLimpio,
+        nombre: info.nombre || "USUARIO",
+        dominio: movilAsociado,
+        litrosGrupo: totalGrupo,
+        litrosBidon: totalBidon,
+        litrosBidonDisponible: totalDisp,
+        asignacionActiva: asigActiva
+      };
+    }
+
+    const patentesMovil = info.patentes.filter(p => !info.patentesGrupo.includes(p));
+    const dom = normalizarPatente(dominioIngresado) || patentesMovil[0] || "";
+    if (!dom) {
+      return { ok: false, mensaje: "No tenés una patente de móvil asignada." };
+    }
+
+    const saldoQuin = obtenerSaldoQuincenaActual_(ss, [dom], dniLimpio, new Date());
+    return {
+      ok: true,
+      tipo: "MOVIL",
+      segundos: 15,
+      venceEn: venceEn,
+      token: token,
+      dni: dniLimpio,
+      nombre: info.nombre || "CONDUCTOR",
+      dominio: dom,
+      litrosRestantes: saldoQuin.restantes
+    };
+  } catch (e) {
+    return { ok: false, mensaje: "Error al iniciar reloj: " + e.message };
+  }
+}
+
+function rendirGrupoBidonDesdeReloj(payload) {
+  try {
+    limpiarCacheMemoria_();
+    const ss = getSpreadsheet_();
+    const dniLimpio = normalizarDni(payload && payload.dniSolicitante);
+    const remitoParsed = parsearTipoRemitoR(payload && payload.remito);
+    const estacionObs = String((payload && payload.estacionObs) || (payload && payload.obs) || "").trim();
+
+    if (!dniLimpio) return { ok: false, mensaje: "DNI inválido." };
+    if (!remitoParsed) {
+      return { ok: false, mensaje: "El comprobante debe comenzar con R o RR seguido del número (Ej: R 0001-00001234 o RR 123456)." };
+    }
+
+    const info = verificarEstadoCuentaEnPlanillas(ss, dniLimpio);
+    const patenteMovil = normalizarPatente(payload && payload.patenteMovil) || info.patentes[0] || "SIN_PATENTE";
+
+    const hBid = ss.getSheetByName(NOMBRE_HOJA_BIDONES);
+    if (!hBid || hBid.getLastRow() < 2) {
+      return { ok: false, mensaje: "No hay asignaciones pendientes para rendir." };
+    }
+
+    const asignaciones = leerAsignacionesBidon_(ss, dniLimpio)
+      .filter(b => b.estado !== "RENDIDO" && b.estado !== "ANULADO" && b.litrosDisponibles > 0);
+
+    if (asignaciones.length === 0) {
+      return { ok: false, mensaje: "No tenés asignaciones de Grupo / Bidón pendientes." };
+    }
+
+    const targetFila = Number(payload && payload.filaBidon) || asignaciones[0].filaIdx;
+    const asig = asignaciones.find(a => a.filaIdx === targetFila) || asignaciones[0];
+
+    const litrosTotales = asig.litrosDisponibles;
+    const nuevoConsumido = asig.litrosAsignados;
+
+    hBid.getRange(asig.filaIdx, 4).setValue(nuevoConsumido);
+    hBid.getRange(asig.filaIdx, 7).setValue("RENDIDO");
+    hBid.getRange(asig.filaIdx, 9).setValue(remitoParsed.completo);
+    hBid.getRange(asig.filaIdx, 10).setValue(patenteMovil);
+    hBid.getRange(asig.filaIdx, 11).setValue(new Date());
+    hBid.getRange(asig.filaIdx, 12).setValue("RENDIDO");
+
+    const hCargas = obtenerHojaOCrear(ss, NOMBRE_HOJA_CARGAS, [
+      "FECHA", "DOMINIO", "DNI", "COMBUSTIBLE", "LITROS", "MONTO", "REMITO", "KM", "MOTIVO", "FUERA_AUTORIZADOS", "SIN_DESCUENTO"
+    ]);
+    const detalleMotivo = `[NO SUMA EN QUINCENA · ${asig.idBidon}] Grupo: ${asig.litrosGrupo.toFixed(2)} L · Bidón: ${asig.litrosBidon.toFixed(2)} L${estacionObs ? " · " + estacionObs : ""}`;
+    hCargas.appendRow([
+      new Date(),
+      patenteMovil,
+      dniLimpio,
+      `Grupo + Bidón (${remitoParsed.prefijo})`,
+      litrosTotales,
+      0,
+      remitoParsed.completo,
+      0,
+      detalleMotivo,
+      "NO",
+      "SI"
+    ]);
+
+    return construirRespuestaDashboard(ss, dniLimpio);
+  } catch (e) {
+    return { ok: false, mensaje: "Error al rendir Grupo + Bidón: " + e.message };
+  }
+}
+
+function rendirBidonDesdeApp(payload) {
+  return rendirGrupoBidonDesdeReloj(payload);
+}
+
+function autorizarLitrosAdmin(dniAdmin, datos) {
+  try {
+    limpiarCacheMemoria_();
+    const ss = getSpreadsheet_();
+    const adminLimpio = normalizarDni(dniAdmin);
+    const perms = obtenerPermisosAdmin(ss, adminLimpio);
+    if (!perms.esAdmin || !perms.puedeBidones) {
+      return { ok: false, mensaje: "No tenés permisos ADM para asignar Grupo / Bidón." };
+    }
+
+    const dniBen = normalizarDni(datos && datos.dniBeneficiario);
+    const litros = parseNumero(datos && datos.litros);
+    const combustible = String((datos && datos.combustible) || "Grupo + Bidón").trim();
+    const areaMotivo = String((datos && datos.areaMotivo) || "").trim();
+
+    if (!dniBen || litros <= 0) {
+      return { ok: false, mensaje: "Completá DNI del beneficiario y litros mayores a cero." };
+    }
+
+    const hBid = obtenerHojaOCrear(ss, NOMBRE_HOJA_BIDONES, [
+      "ID_ASIGNACION", "DNI", "LITROS_ASIGNADOS", "LITROS_CONSUMIDOS", "COMBUSTIBLE", "AREA_MOTIVO", "ESTADO", "FECHA_ASIGNACION", "REMITO_RENDICION", "PATENTE_MOVIL", "FECHA_RENDICION", "ACTIVADO_UNA_VEZ"
+    ]);
+
+    const idAsig = "GB-" + String(Date.now()).slice(-6);
+    hBid.appendRow([
+      idAsig,
+      dniBen,
+      litros,
+      0,
+      combustible,
+      areaMotivo,
+      "PENDIENTE",
+      new Date(),
+      "",
+      "",
+      "",
+      "NO"
+    ]);
+
+    return construirRespuestaDashboard(ss, adminLimpio, `Asignación ${idAsig} (${litros} L) guardada para el DNI ${dniBen}.`);
+  } catch (e) {
+    return { ok: false, mensaje: "Error al asignar Grupo / Bidón: " + e.message };
+  }
+}
+
+function anularBidonAdmin(dniAdmin, datos) {
+  try {
+    limpiarCacheMemoria_();
+    const ss = getSpreadsheet_();
+    const adminLimpio = normalizarDni(dniAdmin);
+    const perms = obtenerPermisosAdmin(ss, adminLimpio);
+    if (!perms.esAdmin || !perms.puedeCancelarBidones) {
+      return { ok: false, mensaje: "No tenés permisos para anular asignaciones." };
+    }
+
+    const fila = Number(datos && datos.filaBidon);
+    const hBid = ss.getSheetByName(NOMBRE_HOJA_BIDONES);
+    if (!hBid || fila < 2 || fila > hBid.getLastRow()) {
+      return { ok: false, mensaje: "No se encontró el registro a anular." };
+    }
+
+    hBid.getRange(fila, 7).setValue("ANULADO");
+    return construirRespuestaDashboard(ss, adminLimpio, "Asignación anulada correctamente.");
+  } catch (e) {
+    return { ok: false, mensaje: "Error al anular: " + e.message };
+  }
+}
+
+function asignarCuponAdmin(dniAdmin, datos) {
+  try {
+    limpiarCacheMemoria_();
+    const ss = getSpreadsheet_();
+    const adminLimpio = normalizarDni(dniAdmin);
+    const perms = obtenerPermisosAdmin(ss, adminLimpio);
+    if (!perms.esAdmin || !perms.puedeCupones) {
+      return { ok: false, mensaje: "No tenés permisos para asignar cupones." };
+    }
+
+    const dniBen = normalizarDni(datos && datos.dniBeneficiario);
+    const litros = parseNumero(datos && datos.litros);
+    const combustible = String((datos && datos.combustible) || "Cupón Combustible").trim();
+    const motivo = String((datos && datos.motivo) || "").trim();
+    const pasaDescuento = !!(datos && datos.pasaDescuento);
+
+    if (!dniBen || litros <= 0) {
+      return { ok: false, mensaje: "Completá DNI y litros del cupón." };
+    }
+
+    const hCup = obtenerHojaOCrear(ss, NOMBRE_HOJA_CUPONES, [
+      "ID_CUPON", "DNI", "LITROS_TOTAL", "LITROS_USADOS", "MONTO", "COMBUSTIBLE", "MOTIVO", "ESTADO", "PASA_DESCUENTO", "FECHA"
+    ]);
+    const idCup = "CUP-" + String(Date.now()).slice(-6);
+    hCup.appendRow([
+      idCup,
+      dniBen,
+      litros,
+      0,
+      0,
+      combustible,
+      motivo,
+      "DISPONIBLE",
+      pasaDescuento ? "SI" : "NO",
+      new Date()
+    ]);
+
+    return construirRespuestaDashboard(ss, adminLimpio, `Cupón ${idCup} asignado al DNI ${dniBen}.`);
+  } catch (e) {
+    return { ok: false, mensaje: "Error al asignar cupón: " + e.message };
+  }
+}
+
+function cargarCuponDesdeApp(payload) {
+  try {
+    limpiarCacheMemoria_();
+    const ss = getSpreadsheet_();
+    const dniLimpio = normalizarDni(payload && payload.dniSolicitante);
+    const filaCup = Number(payload && payload.filaCupon);
+    const remito = String((payload && payload.remito) || "").trim();
+    if (!dniLimpio || filaCup < 2 || !remito) {
+      return { ok: false, mensaje: "Faltan datos para cargar el cupón." };
+    }
+
+    const hCup = ss.getSheetByName(NOMBRE_HOJA_CUPONES);
+    if (!hCup || filaCup > hCup.getLastRow()) {
+      return { ok: false, mensaje: "No se encontró el cupón." };
+    }
+
+    const litrosTot = parseNumero(hCup.getRange(filaCup, 3).getValue());
+    hCup.getRange(filaCup, 4).setValue(litrosTot);
+    hCup.getRange(filaCup, 8).setValue("USADO");
+
+    return construirRespuestaDashboard(ss, dniLimpio);
+  } catch (e) {
+    return { ok: false, mensaje: "Error al cargar cupón: " + e.message };
+  }
+}
+
+function asignarDniAPatenteAdmin(dniAdmin, datos) {
+  try {
+    limpiarCacheMemoria_();
+    const ss = getSpreadsheet_();
+    const adminLimpio = normalizarDni(dniAdmin);
+    const perms = obtenerPermisosAdmin(ss, adminLimpio);
+    if (!perms.esAdmin) return { ok: false, mensaje: "Sin permisos ADM." };
+
+    const patenteNueva = normalizarPatente(datos && datos.patente);
+    const dniUsuario = normalizarDni(datos && datos.dniUsuario);
+    const nombre = String((datos && datos.nombre) || "").trim();
+    const areaEstado = String((datos && datos.areaEstado) || "").trim().toUpperCase();
+    const resetearCuenta = !!(datos && datos.resetearCuenta);
+
+    if (!patenteNueva || !dniUsuario) {
+      return { ok: false, mensaje: "Completá patente y DNI." };
+    }
+
+    const hQuin = ss.getSheetByName(NOMBRE_HOJA_QUINCENAS);
+    if (hQuin && hQuin.getLastRow() >= 6) {
+      const lastRow = hQuin.getLastRow();
+      const vals = hQuin.getRange(6, 1, lastRow - 5, 4).getValues();
+      let filaPatenteEncontrada = -1;
+
+      for (let i = 0; i < vals.length; i++) {
+        const pat = normalizarPatente(vals[i][0]);
+        const dFila = normalizarDni(vals[i][2]);
+        if (pat === patenteNueva) {
+          filaPatenteEncontrada = i + 6;
+        } else if (dFila === dniUsuario) {
+          hQuin.getRange(i + 6, 3).setValue("");
+          hQuin.getRange(i + 6, 4).setValue("BAJA");
+        }
+      }
+
+      if (filaPatenteEncontrada > 0) {
+        if (nombre) hQuin.getRange(filaPatenteEncontrada, 2).setValue(nombre);
+        hQuin.getRange(filaPatenteEncontrada, 3).setValue(dniUsuario);
+        hQuin.getRange(filaPatenteEncontrada, 4).setValue(areaEstado || "ACTIVO");
+      } else {
+        hQuin.appendRow([patenteNueva, nombre, dniUsuario, areaEstado || "ACTIVO", 100]);
+      }
+    }
+
+    const hDom = ss.getSheetByName(NOMBRE_HOJA_DOMICILIO);
+    if (hDom && hDom.getLastRow() >= 2) {
+      const valsDom = hDom.getDataRange().getValues();
+      let filaDom = -1;
+      for (let i = 1; i < valsDom.length; i++) {
+        const pat = normalizarPatente(valsDom[i][0]);
+        const dFila = normalizarDni(valsDom[i][2]);
+        if (pat === patenteNueva) {
+          filaDom = i + 1;
+        } else if (dFila === dniUsuario) {
+          hDom.getRange(i + 1, 3).setValue("");
+          if (valsDom[i].length >= 4) hDom.getRange(i + 1, 4).setValue("BAJA");
+        }
+      }
+      if (filaDom > 0) {
+        if (nombre) hDom.getRange(filaDom, 2).setValue(nombre);
+        hDom.getRange(filaDom, 3).setValue(dniUsuario);
+      }
+    }
+
+    const hUsr = obtenerHojaOCrear(ss, NOMBRE_HOJA_USUARIOS, ["DNI", "CONTRASEÑA", "CORREO", "NOMBRE", "ESTADO", "FOTO"]);
+    const colsUsr = detectarColumnasUsuarios_(ss, hUsr);
+    const valsUsr = hUsr.getDataRange().getValues();
+    let filaUsr = -1;
+    for (let i = 1; i < valsUsr.length; i++) {
+      if (normalizarDni(valsUsr[i][0]) === dniUsuario) {
+        filaUsr = i + 1;
+        break;
+      }
+    }
+    if (filaUsr > 0) {
+      if (resetearCuenta) {
+        hUsr.getRange(filaUsr, colsUsr.idxPass + 1).setValue("");
+        hUsr.getRange(filaUsr, colsUsr.idxCorreo + 1).setValue("");
+      }
+      if (nombre) hUsr.getRange(filaUsr, 4).setValue(nombre);
+      hUsr.getRange(filaUsr, 5).setValue(areaEstado || "ACTIVO");
+    } else {
+      hUsr.appendRow([dniUsuario, "", "", nombre, areaEstado || "ACTIVO", ""]);
+    }
+
+    return construirRespuestaDashboard(ss, adminLimpio, `Patente ${patenteNueva} asignada al DNI ${dniUsuario}.`);
+  } catch (e) {
+    return { ok: false, mensaje: "Error al asignar patente: " + e.message };
+  }
+}
+
+function resetearCuentaUsuarioAdmin(dniAdmin, datos) {
+  try {
+    limpiarCacheMemoria_();
+    const ss = getSpreadsheet_();
+    const adminLimpio = normalizarDni(dniAdmin);
+    const perms = obtenerPermisosAdmin(ss, adminLimpio);
+    if (!perms.esAdmin) return { ok: false, mensaje: "Sin permisos ADM." };
+
+    const dniUsuario = normalizarDni(datos && datos.dniUsuario);
+    const borrarPass = !!(datos && datos.borrarPassword);
+    const quitarCorreo = !!(datos && datos.quitarCorreo);
+
+    const hUsr = ss.getSheetByName(NOMBRE_HOJA_USUARIOS);
+    if (!hUsr || hUsr.getLastRow() < 2) {
+      return { ok: false, mensaje: "No existe la hoja de usuarios." };
+    }
+
+    const colsUsr = detectarColumnasUsuarios_(ss, hUsr);
+    const vals = hUsr.getDataRange().getValues();
+    for (let i = 1; i < vals.length; i++) {
+      if (normalizarDni(vals[i][0]) === dniUsuario) {
+        if (borrarPass) hUsr.getRange(i + 1, colsUsr.idxPass + 1).setValue("");
+        if (quitarCorreo) hUsr.getRange(i + 1, colsUsr.idxCorreo + 1).setValue("");
+        return construirRespuestaDashboard(ss, adminLimpio, `Cuenta del DNI ${dniUsuario} reseteada.`);
+      }
+    }
+    return { ok: false, mensaje: `No se encontró el DNI ${dniUsuario} en usuarios.` };
+  } catch (e) {
+    return { ok: false, mensaje: "Error al resetear cuenta: " + e.message };
+  }
+}
+
+function listarAdmins(dniSolicitante) {
+  try {
+    limpiarCacheMemoria_();
+    const ss = getSpreadsheet_();
+    const dniLimpio = normalizarDni(dniSolicitante);
+    const perms = obtenerPermisosAdmin(ss, dniLimpio);
+    if (!perms.esAdmin) return { ok: false, mensaje: "Sin permisos ADM." };
+
+    const lista = [{
+      dni: ADMIN_DNI_PRINCIPAL,
+      nombre: "SUPER ADM PRINCIPAL",
+      esPrincipal: true,
+      puedeCupones: true,
+      puedeBidones: true,
+      puedeCancelarBidones: true,
+      puedeAsignarAdm: true
+    }];
+
+    const hAdm = ss.getSheetByName(NOMBRE_HOJA_ADMINS);
+    if (hAdm && hAdm.getLastRow() >= 2) {
+      const vals = obtenerValoresHojaCache_(ss, NOMBRE_HOJA_ADMINS, 2, 1, hAdm.getLastRow() - 1, Math.min(7, hAdm.getLastColumn()));
+      for (let i = 0; i < vals.length; i++) {
+        const d = normalizarDni(vals[i][0]);
+        if (!d || d === ADMIN_DNI_PRINCIPAL) continue;
+        if (normalizarTexto(vals[i][2] || "SI") === "NO") continue;
+        lista.push({
+          dni: d,
+          nombre: String(vals[i][1] || "ADM").trim(),
+          esPrincipal: false,
+          puedeCupones: normalizarTexto(vals[i][3] || "SI") === "SI",
+          puedeBidones: normalizarTexto(vals[i][4] || "SI") === "SI",
+          puedeCancelarBidones: normalizarTexto(vals[i][5] || "SI") === "SI",
+          puedeAsignarAdm: normalizarTexto(vals[i][6] || "NO") === "SI"
+        });
+      }
+    }
+
+    return { ok: true, admins: lista, puedeOtorgarAdm: perms.puedeAsignarAdm };
+  } catch (e) {
+    return { ok: false, mensaje: "Error al listar ADM: " + e.message };
+  }
+}
+
+function agregarAdmin(dniSolicitante, nuevoDni, nombreOpc, permisosObj) {
+  try {
+    limpiarCacheMemoria_();
+    const ss = getSpreadsheet_();
+    const sol = normalizarDni(dniSolicitante);
+    const perms = obtenerPermisosAdmin(ss, sol);
+    if (!perms.puedeAsignarAdm) return { ok: false, mensaje: "No tenés permiso para otorgar rol ADM." };
+
+    const target = normalizarDni(nuevoDni);
+    if (!target) return { ok: false, mensaje: "DNI inválido." };
+
+    const hAdm = obtenerHojaOCrear(ss, NOMBRE_HOJA_ADMINS, [
+      "DNI", "NOMBRE", "ACTIVO", "PERM_CUPONES", "PERM_BIDONES", "PERM_CANCELAR", "PERM_ASIGNAR_ADM"
+    ]);
+    const vals = hAdm.getDataRange().getValues();
+    let fila = -1;
+    for (let i = 1; i < vals.length; i++) {
+      if (normalizarDni(vals[i][0]) === target) {
+        fila = i + 1;
+        break;
+      }
+    }
+
+    const rowData = [
+      target,
+      String(nombreOpc || "ADM").trim(),
+      "SI",
+      permisosObj && permisosObj.puedeCupones ? "SI" : "NO",
+      permisosObj && permisosObj.puedeBidones ? "SI" : "NO",
+      permisosObj && permisosObj.puedeCancelarBidones ? "SI" : "NO",
+      permisosObj && permisosObj.puedeAsignarAdm ? "SI" : "NO"
+    ];
+
+    if (fila > 0) {
+      hAdm.getRange(fila, 1, 1, 7).setValues([rowData]);
+    } else {
+      hAdm.appendRow(rowData);
+    }
+
+    return construirRespuestaDashboard(ss, sol, `Permisos ADM actualizados para el DNI ${target}.`);
+  } catch (e) {
+    return { ok: false, mensaje: "Error al guardar ADM: " + e.message };
+  }
+}
+
+function revocarAdmin(dniSolicitante, dniRevocar) {
+  try {
+    limpiarCacheMemoria_();
+    const ss = getSpreadsheet_();
+    const sol = normalizarDni(dniSolicitante);
+    const perms = obtenerPermisosAdmin(ss, sol);
+    if (!perms.puedeAsignarAdm) return { ok: false, mensaje: "Sin permisos." };
+
+    const target = normalizarDni(dniRevocar);
+    if (target === ADMIN_DNI_PRINCIPAL) return { ok: false, mensaje: "No se puede quitar el ADM principal." };
+
+    const hAdm = ss.getSheetByName(NOMBRE_HOJA_ADMINS);
+    if (hAdm && hAdm.getLastRow() >= 2) {
+      const vals = hAdm.getDataRange().getValues();
+      for (let i = 1; i < vals.length; i++) {
+        if (normalizarDni(vals[i][0]) === target) {
+          hAdm.getRange(i + 1, 3).setValue("NO");
+          break;
+        }
+      }
+    }
+
+    return construirRespuestaDashboard(ss, sol, `Rol ADM quitado al DNI ${target}.`);
+  } catch (e) {
+    return { ok: false, mensaje: "Error al revocar ADM: " + e.message };
+  }
+}
+
+function registrarCargaExcepcional(dniAdmin, datos) {
+  try {
+    limpiarCacheMemoria_();
+    const ss = getSpreadsheet_();
+    const adminLimpio = normalizarDni(dniAdmin);
+    const perms = obtenerPermisosAdmin(ss, adminLimpio);
+    if (!perms.esAdmin) return { ok: false, mensaje: "Sin permisos ADM." };
+
+    const dom = normalizarPatente(datos && datos.dominio);
+    const dniBen = normalizarDni(datos && datos.dniBeneficiario);
+    const litros = parseNumero(datos && datos.litros);
+    const precio = parseNumero(datos && datos.precio);
+    const remito = String((datos && datos.remito) || "S/R").trim();
+    const km = parseNumero(datos && datos.km);
+    const motivo = String((datos && datos.motivo) || "").trim();
+    const pasaDescuento = !!(datos && datos.pasaDescuento);
+
+    if (litros <= 0) return { ok: false, mensaje: "Litros inválidos." };
+
+    const hCargas = obtenerHojaOCrear(ss, NOMBRE_HOJA_CARGAS, [
+      "FECHA", "DOMINIO", "DNI", "COMBUSTIBLE", "LITROS", "MONTO", "REMITO", "KM", "MOTIVO", "FUERA_AUTORIZADOS", "SIN_DESCUENTO"
+    ]);
+    hCargas.appendRow([
+      new Date(),
+      dom,
+      dniBen,
+      "Carga Excepcional",
+      litros,
+      litros * precio,
+      remito,
+      km,
+      motivo,
+      "SI",
+      pasaDescuento ? "NO" : "SI"
+    ]);
+
+    return construirRespuestaDashboard(ss, adminLimpio);
+  } catch (e) {
+    return { ok: false, mensaje: "Error al registrar excepción: " + e.message };
+  }
+}

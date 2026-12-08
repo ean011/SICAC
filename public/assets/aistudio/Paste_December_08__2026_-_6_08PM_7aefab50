@@ -1,0 +1,1931 @@
+<!-- ==================== ARCHIVO COMPLETO: Index.html (GOOGLE APPS SCRIPT) ==================== -->
+<!-- Copiá todo este contenido y pegalo en tu archivo Index de Google Apps Script -->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Combustible</title>
+<style>
+  :root {
+    --teal-dark: #164e55;
+    --teal-mid: #1d6f77;
+    --teal-card: #1e7078;
+    --accent-orange: #f57c00;
+    --accent-green: #22c55e;
+    --accent-blue: #0284c7;
+    --accent-amber: #d97706;
+    --accent-purple: #7c3aed;
+    --bg-gray: #eef1f3;
+    --text-main: #2d3748;
+    --text-muted: #78828a;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  html {
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: #d6dde2;
+    color: var(--text-main);
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+  }
+
+  .app-shell {
+    width: 100%;
+    max-width: 100%;
+    min-height: 100vh;
+    background-color: var(--bg-gray);
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  @media (min-width: 768px) {
+    body {
+      background-color: #cbd5e1;
+      padding: 14px 0;
+    }
+    .app-shell {
+      max-width: 480px;
+      min-height: calc(100vh - 28px);
+      border-radius: 22px;
+      box-shadow: 0 12px 35px rgba(15, 23, 42, 0.18);
+    }
+  }
+
+  .hidden { display: none !important; }
+
+  .ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-style: normal;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  /* ================= PANTALLA DE ACCESO ================= */
+  .auth-screen {
+    min-height: 100vh;
+    background: linear-gradient(180deg, var(--teal-dark) 0%, var(--teal-mid) 52%, var(--bg-gray) 52%);
+    padding: 28px 14px 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .auth-logo-box {
+    text-align: center;
+    color: #fff;
+    margin-bottom: 18px;
+  }
+
+  .auth-logo-circle {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.14);
+    border: 2px solid rgba(255,255,255,0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 8px;
+    font-size: 26px;
+  }
+
+  .auth-logo-box h1 {
+    font-size: 20px;
+    font-weight: 700;
+  }
+
+  .auth-logo-box p {
+    font-size: 13px;
+    opacity: 0.88;
+    margin-top: 3px;
+  }
+
+  .auth-card {
+    background: #fff;
+    width: 100%;
+    border-radius: 16px;
+    padding: 18px 16px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.09);
+  }
+
+  .auth-card h2 {
+    font-size: 17px;
+    margin-bottom: 4px;
+    color: var(--teal-dark);
+  }
+
+  .auth-card p.sub {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-bottom: 14px;
+  }
+
+  .form-group {
+    margin-bottom: 11px;
+  }
+
+  .form-group label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: #4a5568;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  .form-group input,
+  .form-group select {
+    width: 100%;
+    padding: 11px 12px;
+    border: 1.5px solid #cbd5e0;
+    border-radius: 10px;
+    font-size: 16px;
+    outline: none;
+    transition: border-color 0.2s;
+    background: #fff;
+    color: var(--text-main);
+  }
+
+  .form-group input:focus,
+  .form-group select:focus {
+    border-color: var(--teal-mid);
+  }
+
+  .form-row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .btn-primary {
+    width: 100%;
+    padding: 12px 14px;
+    background: var(--teal-mid);
+    color: #fff;
+    border: none;
+    border-radius: 11px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 46px;
+  }
+
+  .btn-primary:hover { background: var(--teal-dark); }
+  .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  .btn-link {
+    background: none;
+    border: none;
+    color: var(--teal-mid);
+    font-size: 13.5px;
+    font-weight: 600;
+    margin-top: 10px;
+    cursor: pointer;
+    width: 100%;
+    text-align: center;
+    padding: 4px;
+  }
+
+  .btn-biometric {
+    width: 100%;
+    padding: 12px 14px;
+    background: #0f766e;
+    color: #fff;
+    border: none;
+    border-radius: 11px;
+    font-size: 14.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 46px;
+    margin-top: 8px;
+    box-shadow: 0 4px 12px rgba(15, 118, 110, 0.22);
+  }
+
+  .btn-biometric:hover {
+    background: #115e59;
+  }
+
+  .bio-saved-banner {
+    background: #f0fdfa;
+    border: 1px solid #99f6e4;
+    color: #115e59;
+    border-radius: 10px;
+    padding: 9px 11px;
+    font-size: 12.5px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .bio-mini-clear {
+    background: transparent;
+    border: 1px solid #5eead4;
+    color: #0f766e;
+    border-radius: 7px;
+    padding: 3px 7px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .alert-msg {
+    background: #fff5f5;
+    color: #c53030;
+    border: 1px solid #feb2b2;
+    padding: 9px 11px;
+    border-radius: 9px;
+    font-size: 13px;
+    margin-bottom: 10px;
+    word-break: break-word;
+  }
+
+  .ok-msg {
+    background: #f0fdf4;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+    padding: 9px 11px;
+    border-radius: 9px;
+    font-size: 13px;
+    margin-bottom: 10px;
+  }
+
+  /* ================= DASHBOARD PRINCIPAL ================= */
+  .top-header {
+    background: linear-gradient(135deg, var(--teal-dark) 0%, var(--teal-mid) 100%);
+    color: #fff;
+    padding: 11px 12px 26px;
+    border-bottom-left-radius: 16px;
+    border-bottom-right-radius: 16px;
+  }
+
+  .header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .user-profile {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .avatar-circle {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.16);
+    border: 2px solid rgba(255,255,255,0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    overflow: hidden;
+    cursor: pointer;
+    font-size: 20px;
+  }
+
+  .avatar-circle img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .user-meta {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .user-title-line {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 3px;
+  }
+
+  .user-meta h2 {
+    font-size: 13.5px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 185px;
+  }
+
+  .patente-badge {
+    background: #fef08a;
+    color: #713f12;
+    font-size: 10.5px;
+    font-weight: 900;
+    padding: 2px 6px;
+    border-radius: 5px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.15);
+  }
+
+  .user-sub-line {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    font-size: 11.5px;
+  }
+
+  .dni-pill {
+    background: rgba(255, 255, 255, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    color: #ffffff;
+    font-weight: 800;
+    padding: 1px 7px;
+    border-radius: 999px;
+    letter-spacing: 0.3px;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .icon-btn {
+    background: rgba(255,255,255,0.14);
+    border: none;
+    color: #fff;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 15px;
+  }
+
+  .icon-btn:disabled { opacity: 0.5; cursor: wait; }
+
+  @keyframes girar {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  .spin-icon { animation: girar 0.8s linear infinite; }
+
+  .quota-wrapper {
+    padding: 0 10px;
+    margin-top: -18px;
+  }
+
+  .quota-card {
+    background-color: var(--teal-card);
+    color: #fff;
+    border-radius: 14px;
+    padding: 11px 12px;
+    box-shadow: 0 6px 18px rgba(22, 78, 85, 0.22);
+  }
+
+  .quota-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 5px;
+  }
+
+  .quota-header span.lbl {
+    font-size: 12px;
+    opacity: 0.92;
+    font-weight: 600;
+  }
+
+  .quota-header strong.val {
+    font-size: 20px;
+    font-weight: 800;
+  }
+
+  .progress-track {
+    width: 100%;
+    height: 7px;
+    background: rgba(255,255,255,0.22);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 5px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--accent-green);
+    border-radius: 999px;
+    width: 0%;
+    transition: width 0.5s ease;
+  }
+
+  .quota-footer {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    opacity: 0.9;
+  }
+
+  .bidon-card {
+    background: linear-gradient(135deg, #4c1d95 0%, #6d28d9 100%);
+    color: #fff;
+    border-radius: 12px;
+    padding: 9px 11px;
+    margin-top: 7px;
+    box-shadow: 0 4px 12px rgba(109, 40, 217, 0.22);
+  }
+
+  .bidon-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+  }
+
+  .bidon-card-top strong {
+    font-size: 16px;
+    font-weight: 800;
+    color: #fde047;
+  }
+
+  .bidon-card-sub {
+    font-size: 11px;
+    opacity: 0.92;
+    margin-top: 2px;
+    margin-bottom: 6px;
+  }
+
+  .btn-bidon-use {
+    width: 100%;
+    background: #f59e0b;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+
+  .action-bar {
+    padding: 8px 10px 3px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .btn-qr-trigger {
+    width: 100%;
+    background: var(--accent-blue);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 11px;
+    font-size: 14px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.26);
+    cursor: pointer;
+  }
+
+  .btn-adm-trigger {
+    width: 100%;
+    background: #0f766e;
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-shadow: 0 4px 12px rgba(15, 118, 110, 0.24);
+    cursor: pointer;
+  }
+
+  .btn-excepcion-trigger {
+    width: 100%;
+    background: var(--accent-amber);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-shadow: 0 4px 12px rgba(217, 119, 6, 0.24);
+    cursor: pointer;
+  }
+
+  .period-box {
+    background: #fff;
+    margin: 7px 10px 4px;
+    border-radius: 12px;
+    padding: 7px 9px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+  }
+
+  .month-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+
+  .month-row button {
+    background: #f1f5f9;
+    border: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    font-size: 17px;
+    font-weight: bold;
+    color: var(--teal-dark);
+    cursor: pointer;
+  }
+
+  .month-row button:disabled { opacity: 0.35; cursor: default; }
+
+  .month-label {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--teal-dark);
+  }
+
+  .mode-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 5px;
+    background: #f1f5f9;
+    padding: 3px;
+    border-radius: 9px;
+  }
+
+  .mode-btn {
+    border: none;
+    background: transparent;
+    padding: 6px 3px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+
+  .mode-btn.active {
+    background: #fff;
+    color: var(--teal-dark);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  }
+
+  .timeline-wrapper {
+    position: relative;
+    padding: 6px 10px 26px 26px;
+  }
+
+  .timeline-line {
+    position: absolute;
+    left: 16px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background-color: #d5dce0;
+  }
+
+  .summary-box {
+    background: #fff;
+    border-radius: 11px;
+    padding: 10px 11px;
+    margin-bottom: 9px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.03);
+    border-left: 4px solid var(--teal-mid);
+  }
+
+  .summary-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+    gap: 6px;
+  }
+
+  .summary-month {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--teal-dark);
+    text-transform: uppercase;
+  }
+
+  .remitos-pill {
+    background: #e6f4f1;
+    color: var(--teal-dark);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .summary-calc-banner {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 7px 9px;
+    margin-bottom: 5px;
+    font-size: 12px;
+  }
+
+  .summary-calc-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2px;
+  }
+
+  .summary-calc-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px dashed #cbd5e1;
+    padding-top: 4px;
+    margin-top: 3px;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--teal-dark);
+  }
+
+  .summary-stats {
+    font-size: 13px;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  .summary-stats span {
+    color: var(--teal-mid);
+    font-weight: 700;
+  }
+
+  .summary-cupon-line {
+    margin-top: 3px;
+    font-size: 11.5px;
+    color: #0f766e;
+    font-weight: 700;
+  }
+
+  .summary-sub {
+    margin-top: 3px;
+    font-size: 11.5px;
+    color: #64748b;
+  }
+
+  .coupons-quincena-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #f0fdfa;
+    border: 1px solid #99f6e4;
+    border-radius: 9px;
+    padding: 7px 10px;
+    margin: 9px 0 7px;
+    gap: 6px;
+  }
+
+  .coupons-quincena-header .titulo-sec {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #115e59;
+    text-transform: uppercase;
+  }
+
+  .coupons-quincena-header .totales-sec {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #0f766e;
+    text-align: right;
+  }
+
+  .timeline-item {
+    position: relative;
+    background: #ffffff;
+    border-radius: 11px;
+    padding: 10px 11px;
+    margin-bottom: 7px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .timeline-item.item-cupon {
+    border-left: 4px solid #0d9488;
+    background: #f8fffd;
+  }
+
+  .timeline-item.item-excepcion {
+    border-left: 4px solid var(--accent-amber);
+    background: #fffbeb;
+  }
+
+  .timeline-item.item-no-quin {
+    border-left: 4px solid var(--accent-purple);
+    background: #faf5ff;
+  }
+
+  .timeline-dot {
+    position: absolute;
+    left: -20px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    background: #fff;
+    border: 2px solid #cbd5e0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    color: var(--teal-mid);
+  }
+
+  .timeline-dot.dot-cupon { border-color: #0d9488; color: #0d9488; }
+  .timeline-dot.dot-excepcion { border-color: var(--accent-amber); color: var(--accent-amber); }
+  .timeline-dot.dot-no-quin { border-color: var(--accent-purple); color: var(--accent-purple); }
+
+  .item-left { min-width: 0; flex: 1; }
+  .item-left h4 { font-size: 13.5px; font-weight: 700; color: #374151; margin-bottom: 2px; }
+
+  .remito-tag {
+    display: inline-block;
+    font-size: 11px;
+    background: #f1f5f9;
+    color: #475569;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-bottom: 3px;
+    font-weight: 600;
+  }
+
+  .cupon-tag {
+    display: inline-block;
+    font-size: 10.5px;
+    background: #ccfbf1;
+    color: #115e59;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-left: 3px;
+    font-weight: 700;
+  }
+
+  .excepcion-tag {
+    display: inline-block;
+    font-size: 10.5px;
+    background: #fef3c7;
+    color: #92400e;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-left: 3px;
+    font-weight: 700;
+  }
+
+  .no-quin-tag {
+    display: inline-block;
+    font-size: 10.5px;
+    background: #ede9fe;
+    color: #5b21b6;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-left: 3px;
+    font-weight: 700;
+  }
+
+  .item-left p { font-size: 12px; color: var(--text-muted); }
+  .item-left .motivo-line { font-size: 11.5px; color: #6b7280; margin-top: 2px; font-style: italic; }
+
+  .btn-use-coupon {
+    margin-top: 5px;
+    background: #0f766e;
+    color: #fff;
+    border: none;
+    border-radius: 7px;
+    padding: 5px 9px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .km-diff { color: var(--teal-mid); font-weight: 700; }
+  .item-right { text-align: right; flex-shrink: 0; }
+  .item-right .price { display: block; font-size: 14px; font-weight: 800; color: var(--teal-mid); }
+  .item-right .price-cupon { display: block; font-size: 14px; font-weight: 800; color: #0f766e; }
+
+  .item-right .empresa-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    color: #0f766e;
+    background: #e6fffa;
+    border: 1px solid #99f6e4;
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+
+  .item-right .no-cobra { display: block; font-size: 10.5px; font-weight: 700; color: #0d9488; }
+  .item-right .date { display: block; font-size: 11px; color: #9ca3af; margin-top: 2px; }
+
+  .prev-periods-section { margin-top: 12px; }
+  .prev-periods-title {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--teal-dark);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-bottom: 6px;
+    padding-left: 2px;
+  }
+
+  .prev-q-card {
+    background: #ffffff;
+    border-radius: 10px;
+    padding: 9px 11px;
+    margin-bottom: 6px;
+    border-left: 4px solid #64748b;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.03);
+  }
+
+  .prev-q-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; gap: 6px; }
+  .prev-q-name { font-size: 13px; font-weight: 800; color: #1e293b; }
+  .prev-q-dates { font-size: 11px; color: #64748b; font-weight: 600; }
+  .prev-q-metrics { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; color: #475569; }
+  .prev-q-metrics .monto-hist { font-weight: 800; color: var(--teal-mid); }
+
+  /* ================= MODALES ================= */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.65);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 8px;
+  }
+
+  .modal-sheet {
+    background: #fff;
+    width: 100%;
+    max-width: 440px;
+    max-height: 92vh;
+    overflow-y: auto;
+    border-radius: 16px;
+    padding: 13px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.28);
+  }
+
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #e2e8f0;
+  }
+
+  .modal-header button {
+    background: #f1f5f9;
+    border-radius: 8px;
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+    color: #475569;
+  }
+
+  .patente-info-box {
+    background: #f0fdfa;
+    border: 1px solid #99f6e4;
+    border-radius: 9px;
+    padding: 8px 10px;
+    margin-bottom: 9px;
+    font-size: 12.5px;
+    color: #115e59;
+  }
+
+  .coupon-datos-divider {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #0f766e;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin: 2px 0 8px;
+    padding-bottom: 3px;
+    border-bottom: 1.5px solid #ccfbf1;
+  }
+
+  .reloj-frame-box { border: 2px solid #cbd5e1; border-radius: 12px; padding: 9px; background: #f8fafc; }
+  .reloj-tipo-selector { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 7px; }
+  .reloj-tipo-btn {
+    padding: 9px 6px;
+    border-radius: 9px;
+    border: 2px solid #cbd5e1;
+    background: #fff;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .reloj-tipo-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .reloj-tipo-btn.active-movil { border-color: #0284c7; background: #e0f2fe; color: #0369a1; }
+  .reloj-tipo-btn.active-grupo { border-color: #7c3aed; background: #f3e8ff; color: #5b21b6; }
+
+  .discriminacion-box { background: #f5f3ff; border: 1.5px solid #c4b5fd; border-radius: 9px; padding: 7px 9px; margin-bottom: 7px; }
+  .discriminacion-title { font-size: 11px; font-weight: 800; color: #5b21b6; text-transform: uppercase; margin-bottom: 4px; }
+  .discriminacion-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .discriminacion-item { background: #fff; border: 1px solid #ddd6fe; border-radius: 7px; padding: 5px 7px; text-align: center; }
+  .discriminacion-item .lbl { font-size: 10px; font-weight: 800; color: #6d28d9; text-transform: uppercase; }
+  .discriminacion-item .val { font-size: 15px; font-weight: 900; color: #4c1d95; }
+
+  .qr-status-banner {
+    display: none;
+    text-align: center;
+    padding: 7px;
+    border-radius: 9px;
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    margin-top: 7px;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+  }
+  .qr-status-autorizado { background: #dcfce7; color: #15803d; border: 2px solid #22c55e; }
+  .qr-status-grupo-ok { background: #f3e8ff; color: #6b21a8; border: 2px solid #9333ea; }
+  .qr-status-caducado { background: #fee2e2; color: #b91c1c; border: 2px solid #ef4444; }
+
+  .qr-countdown-box { text-align: center; background: #f0f9ff; border: 2px solid #bae6fd; border-radius: 10px; padding: 6px 8px; margin-bottom: 7px; }
+  .qr-countdown-num { font-size: 32px; font-weight: 900; color: #0284c7; line-height: 1.05; }
+  .qr-live-clock { font-size: 12.5px; font-weight: 800; color: #0369a1; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .qr-stage { background: #fff; border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 8px; margin-bottom: 6px; text-align: center; }
+  .vis-destacado-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+  .vis-box { background: #ffffff; border: 2px solid #0284c7; border-radius: 9px; padding: 5px 4px; text-align: center; }
+  .vis-box-label { font-size: 10px; font-weight: 800; color: #0369a1; text-transform: uppercase; letter-spacing: 0.4px; }
+  .vis-patente-big { font-size: 20px; font-weight: 900; color: #0f172a; letter-spacing: 0.8px; margin-top: 1px; }
+  .vis-dni-big { font-size: 19px; font-weight: 900; color: #0f172a; letter-spacing: 0.4px; margin-top: 1px; }
+  .vis-bidon-big-card { background: #f3e8ff; border: 2px solid #7c3aed; border-radius: 9px; padding: 6px; margin-bottom: 5px; color: #4c1d95; font-weight: 800; font-size: 11.5px; }
+  .vis-grupo-habilitado { background: #ecfdf5 !important; border-color: #10b981 !important; color: #065f46 !important; }
+  .vis-extra-info { font-size: 12px; color: #334155; line-height: 1.32; }
+  .qr-player-summary { font-size: 12px; color: #1e293b; font-weight: 700; text-align: center; line-height: 1.3; }
+  .qr-token-code { font-size: 11px; font-weight: 800; color: #475569; margin-top: 4px; letter-spacing: 0.6px; text-align: center; }
+
+  .rendicion-reloj-box { margin-top: 8px; background: #fffbeb; border: 2px solid #f59e0b; border-radius: 10px; padding: 8px; }
+  .rendicion-reloj-title { font-size: 12px; font-weight: 900; color: #92400e; text-transform: uppercase; margin-bottom: 5px; display: flex; align-items: center; gap: 5px; }
+
+  .adm-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: #f1f5f9; padding: 3px; border-radius: 9px; margin-bottom: 9px; }
+  .adm-tab-btn { border: none; background: transparent; padding: 7px 3px; font-size: 11.5px; font-weight: 700; color: #64748b; border-radius: 7px; cursor: pointer; }
+  .adm-tab-btn.active { background: #0f766e; color: #fff; }
+
+  .adm-bidon-card { background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #7c3aed; border-radius: 9px; padding: 8px 10px; margin-bottom: 7px; font-size: 12px; }
+  .adm-bidon-card.estado-rendido { border-left-color: #16a34a; background: #f0fdf4; }
+  .adm-bidon-card.estado-anulado { border-left-color: #dc2626; background: #fef2f2; opacity: 0.85; }
+  .adm-bidon-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
+  .badge-estado-bidon { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px; text-transform: uppercase; }
+  .badge-pendiente { background: #ede9fe; color: #5b21b6; }
+  .badge-parcial { background: #fef3c7; color: #92400e; }
+  .badge-rendido { background: #dcfce7; color: #166534; }
+  .badge-anulado { background: #fee2e2; color: #991b1b; }
+
+  .btn-anular-bidon { margin-top: 5px; background: #dc2626; color: #fff; border: none; border-radius: 6px; padding: 5px 9px; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+  .perm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 9px; }
+  .perm-item-check { display: flex; align-items: center; gap: 5px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 7px; padding: 6px 7px; font-size: 11.5px; font-weight: 600; color: #334155; }
+  .perm-badges-line { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .perm-chip { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: #e0f2fe; color: #0369a1; }
+  .perm-chip-off { background: #f1f5f9; color: #94a3b8; text-decoration: line-through; }
+
+  .check-row { display: flex; align-items: center; gap: 7px; margin-bottom: 9px; font-size: 12.5px; color: #334155; font-weight: 600; }
+  .check-row input[type="checkbox"] { width: 17px; height: 17px; accent-color: #0f766e; }
+
+  .photo-zoom-box { text-align: center; padding: 6px 0; }
+  .photo-zoom-img { width: 190px; height: 190px; border-radius: 50%; object-fit: cover; border: 4px solid var(--teal-mid); box-shadow: 0 8px 20px rgba(0,0,0,0.16); margin: 0 auto 10px; display: block; }
+
+  .loader { text-align: center; padding: 12px; font-size: 13px; color: var(--teal-mid); font-weight: 600; }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- ==================== PANTALLA DE ACCESO (HUELLA OBLIGATORIA) ==================== -->
+  <div id="authScreen" class="auth-screen">
+    <div class="auth-logo-box">
+      <div class="auth-logo-circle">⛽</div>
+      <h1>Control de Combustible</h1>
+      <p>Portal de Conductores · Huella obligatoria</p>
+    </div>
+
+    <div class="auth-card">
+      <div id="authError" class="alert-msg hidden"></div>
+
+      <div id="stepDni">
+        <h2>Ingresar al sistema</h2>
+        <p class="sub">Si ya vinculaste tu huella en este teléfono, tocá el botón de huella para validar tu dedo.</p>
+
+        <div id="bioGuardadoBanner" class="bio-saved-banner hidden">
+          <span id="bioGuardadoTexto">Huella obligatoria activa</span>
+          <button type="button" class="bio-mini-clear" onclick="olvidarHuellaDispositivo()">Quitar</button>
+        </div>
+
+        <button type="button" class="btn-biometric hidden" id="btnIngresarHuellaInicio" onclick="solicitarHuellaObligatoria()">
+          <span class="ico">🫆</span>
+          <span>Validar huella digital para entrar</span>
+        </button>
+
+        <div class="form-group" style="margin-top: 12px;">
+          <label>Número de DNI</label>
+          <input type="number" id="inputDni" placeholder="Ej: 12345678" inputmode="numeric">
+        </div>
+        <button class="btn-primary" id="btnConsultarDni" onclick="consultarDni()">Continuar</button>
+      </div>
+
+      <div id="stepRegistro" class="hidden">
+        <h2>Crear cuenta</h2>
+        <p class="sub">Primer ingreso detectado. Vincula tu correo y contraseña.</p>
+        <div class="form-group">
+          <label>Correo electrónico</label>
+          <input type="email" id="regCorreo" placeholder="conductor@ejemplo.com">
+        </div>
+        <div class="form-group">
+          <label>Contraseña</label>
+          <input type="password" id="regPass" placeholder="Crea una contraseña">
+        </div>
+        <button class="btn-primary" id="btnGuardarRegistro" onclick="guardarRegistro()">Guardar y Entrar</button>
+        <button class="btn-link" onclick="volverDni()">← Cambiar DNI</button>
+      </div>
+
+      <div id="stepLogin" class="hidden">
+        <h2>Iniciar sesión</h2>
+        <p class="sub" id="loginCorreoHint">Ingresa tu contraseña para vincular el dispositivo</p>
+        <div class="form-group">
+          <label>Contraseña</label>
+          <input type="password" id="loginPass" placeholder="Tu contraseña">
+        </div>
+        <button class="btn-primary" id="btnEjecutarLogin" onclick="ejecutarLogin()">Ingresar y vincular huella</button>
+        <button class="btn-link" onclick="abrirResetPassword()">¿Olvidaste tu contraseña?</button>
+        <button class="btn-link" onclick="volverDni()">← Cambiar DNI</button>
+      </div>
+
+      <div id="stepReset" class="hidden">
+        <h2>Restablecer contraseña</h2>
+        <p class="sub">Ingresa tu DNI, el correo asociado y tu nueva contraseña.</p>
+        <div class="form-group">
+          <label>Número de DNI</label>
+          <input type="number" id="resetDni" placeholder="Ej: 12345678" inputmode="numeric">
+        </div>
+        <div class="form-group">
+          <label>Correo electrónico asociado</label>
+          <input type="email" id="resetCorreo" placeholder="tu@correo.com">
+        </div>
+        <div class="form-group">
+          <label>Nueva contraseña</label>
+          <input type="password" id="resetPass" placeholder="Ingresa la nueva contraseña">
+        </div>
+        <button class="btn-primary" id="btnEjecutarReset" onclick="ejecutarResetPassword()">Actualizar contraseña y entrar</button>
+        <button class="btn-link" onclick="volverDni()">← Volver al inicio</button>
+      </div>
+
+      <div id="authLoader" class="loader hidden">Verificando datos...</div>
+    </div>
+  </div>
+
+  <!-- ==================== DASHBOARD PRINCIPAL ==================== -->
+  <div id="dashboardScreen" class="hidden">
+    <div class="top-header">
+      <div class="header-row">
+        <div class="user-profile">
+          <div class="avatar-circle" id="avatarCircleBtn" onclick="abrirModalFotoUsuario()" title="Tocar para ampliar foto">
+            <img id="imgFotoUsuario" class="hidden" alt="Foto conductor">
+            <span id="avatarFallbackIcon">👤</span>
+          </div>
+          <div class="user-meta">
+            <div class="user-title-line">
+              <h2 id="lblNombreUsuario">CONDUCTOR</h2>
+              <span class="patente-badge" id="lblPatenteBadge">SIN PATENTE</span>
+            </div>
+            <div class="user-sub-line">
+              <span class="dni-pill" id="lblDniResaltado">DNI -</span>
+              <span id="lblCombustibleHeader">ACTIVO</span>
+              <span id="lblKmHeader">· 0 km</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button class="icon-btn" id="btnRefrescarApp" onclick="refrescarPanel()" title="Actualizar datos">
+            <span id="iconoRefrescar">↻</span>
+          </button>
+          <button class="icon-btn" onclick="cerrarSesion()" title="Cerrar sesión">
+            <span>⏻</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="quota-wrapper">
+      <div class="quota-card">
+        <div class="quota-header">
+          <span class="lbl">Pendiente a cargar (Quincena actual):</span>
+          <strong class="val" id="valPendienteCargar">0,00 L</strong>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="barraPendiente"></div>
+        </div>
+        <div class="quota-footer">
+          <span id="valAutorizadosMarker">Autorizado (E): 0,00 L</span>
+          <span id="valKmTotalesMarker">Km entre cargas: 0 km</span>
+        </div>
+      </div>
+
+      <div class="bidon-card hidden" id="cardBidonCalle">
+        <div class="bidon-card-top">
+          <span><strong>Grupo / Bidón</strong> (Asignado por ADM):</span>
+          <strong id="valBidonCalleLitros">0,00 L</strong>
+        </div>
+        <div class="bidon-card-sub" id="valBidonCalleDetalle">
+          Disponible separado para carga (no suma ni descuenta en quincena).
+        </div>
+        <button class="btn-bidon-use" onclick="abrirModalQRConGrupoBidon()">
+          <span class="ico">🛢</span>
+          <span id="btnTextoCardGrupoBidon">Mostrar al Playero y Rendir Remito (R / RR)</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="action-bar">
+      <button class="btn-qr-trigger" onclick="abrirModalQR()">
+        <span class="ico">⏱</span>
+        <span>SOLICITAR CARGA (RELOJ 15s)</span>
+      </button>
+      <button class="btn-adm-trigger hidden" id="btnAbrirPanelAdm" onclick="abrirModalAdm('pendientes')">
+        <span class="ico">⚙</span>
+        <span>PANEL ADM · PENDIENTES, CUPONES, BIDONES Y FLOTA</span>
+      </button>
+      <button class="btn-excepcion-trigger hidden" id="btnAbrirExcepcion" onclick="abrirModalExcepcion()">
+        <span class="ico">!</span>
+        <span>CARGA FUERA DE AUTORIZADOS</span>
+      </button>
+    </div>
+
+    <div class="period-box">
+      <div class="month-row">
+        <button id="btnMesAnt" onclick="cambiarMes(1)" title="Mes anterior">‹</button>
+        <span class="month-label" id="lblMesSeleccionado">Noviembre 2026</span>
+        <button id="btnMesSig" onclick="cambiarMes(-1)" title="Mes siguiente">›</button>
+      </div>
+      <div class="mode-tabs">
+        <button class="mode-btn active" id="btnModoQ1" onclick="seleccionarModo('q1')">1ª Quincena</button>
+        <button class="mode-btn" id="btnModoQ2" onclick="seleccionarModo('q2')">2ª Quincena</button>
+        <button class="mode-btn" id="btnModoMes" onclick="seleccionarModo('mes')">Mes</button>
+      </div>
+    </div>
+
+    <div class="timeline-wrapper">
+      <div class="timeline-line"></div>
+
+      <div class="summary-box">
+        <div class="summary-top">
+          <span class="summary-month" id="lblResumenTitulo">RESUMEN</span>
+          <span class="remitos-pill" id="valCantRemitosP">0 remitos</span>
+        </div>
+
+        <div class="summary-calc-banner" id="valCuentaDescuentoBox">
+          <div class="summary-calc-row">
+            <span>Monto remitos móvil:</span>
+            <span id="valMontoP">$ 0,00</span>
+          </div>
+          <div class="summary-calc-row" style="color:#0f766e;" id="filaDescuentoCuponResumen">
+            <span>Cupón que descuenta:</span>
+            <span id="valMontoDescuentoP">- $ 0,00</span>
+          </div>
+          <div class="summary-calc-total">
+            <span>TOTAL A PAGAR / DESCONTAR:</span>
+            <span id="valTotalPagarArriba">$ 0,00</span>
+          </div>
+        </div>
+
+        <div class="summary-stats">
+          Litros móvil: <span id="valLitrosP">0,00 L</span>
+        </div>
+        <div class="summary-cupon-line" id="valCuponResumenP">
+          Cupones en período: 0,00 L · $ 0,00
+        </div>
+        <div class="summary-sub" id="valKmP">
+          Km entre cargas en período: <strong>0 km</strong>
+        </div>
+      </div>
+
+      <div id="timelineLista"></div>
+
+      <div class="prev-periods-section" id="seccionQuincenasAnteriores">
+        <div class="prev-periods-title">QUINCENAS ANTERIORES</div>
+        <div id="listaQuincenasAnteriores"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ==================== MODALES ==================== -->
+<div id="modalFotoUsuario" class="modal-overlay" onclick="if(event.target===this) cerrarModalFotoUsuario()">
+  <div class="modal-sheet" style="max-width:360px;">
+    <div class="modal-header">
+      <h3 style="font-size:15.5px; color:var(--teal-dark);">Credencial del Usuario</h3>
+      <button onclick="cerrarModalFotoUsuario()" style="border:none; cursor:pointer;">✕</button>
+    </div>
+    <div class="photo-zoom-box">
+      <img id="imgFotoZoom" class="photo-zoom-img" alt="Foto ampliada">
+      <div style="font-size:15px; font-weight:800; color:var(--text-main);" id="lblFotoZoomNombre">-</div>
+      <div style="font-size:13px; font-weight:700; color:var(--teal-dark);" id="lblFotoZoomDetalle">-</div>
+    </div>
+  </div>
+</div>
+
+<div id="modalUsarCupon" class="modal-overlay">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h3 style="font-size:16.5px; color:#115e59;">Carga de Cupón por Remito</h3>
+      <button onclick="cerrarModalUsarCupon()" style="border:none; cursor:pointer;">✕</button>
+    </div>
+    <div class="coupon-datos-divider">Datos Solicitados para Cargar el Cupón</div>
+    <div class="form-group" id="usoCuponSelectorGroup">
+      <label>Cupón Disponible</label>
+      <select id="usoCuponSelect" onchange="onCambiarSelectorCupon()"></select>
+    </div>
+    <div class="patente-info-box" id="usoCuponInfoBox"></div>
+    <div class="form-group">
+      <label>Número de Remito (NUMERO_REMITO)</label>
+      <input type="text" id="usoCuponRemito" placeholder="Ej: 0001-00000456" oninput="validarFormularioCupon()">
+    </div>
+    <div class="form-group">
+      <label>Estación / Observación (Opcional)</label>
+      <input type="text" id="usoCuponEstacionObs" placeholder="Ej: Estación Ruta 3 · Ticket 123">
+    </div>
+    <div id="usoCuponError" class="alert-msg hidden"></div>
+    <button class="btn-primary" style="background:#0f766e;" id="btnConfirmarUsoCupon" onclick="confirmarUsoCupon()">
+      <span class="ico">⛽</span>
+      <span>Confirmar Carga de Cupón</span>
+    </button>
+  </div>
+</div>
+
+<div id="modalQR" class="modal-overlay">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h3 style="font-size:16px; color:var(--teal-dark);">Solicitud de Carga · Reloj 15s</h3>
+      <button onclick="cerrarModalQR()" style="border:none; cursor:pointer;">✕</button>
+    </div>
+
+    <div class="reloj-frame-box">
+      <div class="reloj-tipo-selector">
+        <button type="button" class="reloj-tipo-btn active-movil" id="btnTipoRelojMovil" onclick="seleccionarTipoCargaReloj('MOVIL')">
+          <span class="ico">🚗</span>
+          <span>MÓVIL</span>
+        </button>
+        <button type="button" class="reloj-tipo-btn" id="btnTipoRelojGrupoBidon" onclick="seleccionarTipoCargaReloj('GRUPO_Y_BIDON')">
+          <span class="ico">⚡</span>
+          <span>GRUPO + BIDÓN</span>
+        </button>
+      </div>
+
+      <div id="qrDiscriminacionWrap" class="discriminacion-box hidden">
+        <div class="discriminacion-title">Detalle separado asignado por ADM</div>
+        <div class="discriminacion-grid" id="qrGridLitrosAsignados">
+          <div class="discriminacion-item">
+            <div class="lbl">Grupo Electrógeno</div>
+            <div class="val" id="prevLitrosGrupo">0,00 L</div>
+          </div>
+          <div class="discriminacion-item">
+            <div class="lbl">Bidón</div>
+            <div class="val" id="prevLitrosBidon">0,00 L</div>
+          </div>
+        </div>
+        <div style="font-size:11.5px; color:#5b21b6; font-weight:700; margin-top:4px; text-align:center;" id="qrNotaLitrosFijos">
+          Se activa una sola vez. Luego debés rendir el número de remito (R / RR) en la hoja.
+        </div>
+      </div>
+
+      <button class="btn-primary" id="btnIniciarQR15" onclick="iniciarCuentaRegresivaQR()" style="min-height:42px;">
+        <span class="ico">⏱</span>
+        <span id="btnTextoIniciarQR15">INICIAR RELOJ DE 15 SEGUNDOS</span>
+      </button>
+
+      <div id="qrEstadoBanner" class="qr-status-banner"></div>
+
+      <div id="qrCountdownBox" class="qr-countdown-box hidden">
+        <div class="vis-box-label" style="color:#0369a1;" id="qrCountdownTitulo">RELOJ DE VALIDACIÓN</div>
+        <div class="qr-countdown-num" id="qrSegundosTexto">15s</div>
+        <div class="qr-live-clock" id="qrHoraViva">Hora en vivo: --:--:--</div>
+      </div>
+
+      <div id="qrStage" class="qr-stage">
+        <span style="font-size:13px; color:#475569;">
+          Elegí <strong>MÓVIL</strong> o <strong>GRUPO + BIDÓN</strong> y tocá <strong>INICIAR RELOJ DE 15 SEGUNDOS</strong>.
+        </span>
+      </div>
+
+      <div id="qrRendicionGrupoBox" class="rendicion-reloj-box hidden">
+        <div class="rendicion-reloj-title">
+          <span class="ico">🧾</span>
+          <span>Rendir Grupo + Bidón en Hoja con Número de Remito</span>
+        </div>
+        <p style="font-size:12px; color:#78350f; margin-bottom:5px; line-height:1.28;">
+          La activación quedó bloqueada hasta rendir. Ingresá el remito con <strong>R</strong> o <strong>RR</strong> y número para registrarlo al móvil <strong id="lblMovilRendicionTarget">-</strong>.
+        </p>
+        <div class="form-group" style="margin-bottom:5px;">
+          <label style="color:#92400e;">Número de Remito (R / RR + Número)</label>
+          <input type="text" id="qrRendicionRemitoInput" placeholder="Ej: R 0001-00001234 o RR 123456" style="text-transform:uppercase;">
+        </div>
+        <div class="form-group" style="margin-bottom:5px;">
+          <label style="color:#92400e;">Observación / Estación (Opcional)</label>
+          <input type="text" id="qrRendicionObsInput" placeholder="Ej: Estación Ruta 3">
+        </div>
+        <div id="qrRendicionError" class="alert-msg hidden"></div>
+        <button class="btn-primary" style="background:#d97706;" id="btnConfirmarRendicionReloj" onclick="confirmarRendicionGrupoBidonReloj()">
+          <span class="ico">✓</span>
+          <span>Confirmar Rendición en Hoja</span>
+        </button>
+      </div>
+
+      <div class="qr-player-summary" id="qrResumenPlayero"></div>
+      <div class="qr-token-code" id="qrTokenTexto"></div>
+    </div>
+  </div>
+</div>
+
+<div id="modalAdm" class="modal-overlay">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h3 style="font-size:16.5px; color:#115e59;">Panel ADM</h3>
+      <button onclick="cerrarModalAdm()" style="border:none; cursor:pointer;">✕</button>
+    </div>
+    <div class="adm-tabs">
+      <button class="adm-tab-btn active" id="tabAdmBidones" onclick="cambiarTabAdm('bidones')">Bidones</button>
+      <button class="adm-tab-btn" id="tabAdmCupones" onclick="cambiarTabAdm('cupones')">Cupones</button>
+      <button class="adm-tab-btn" id="tabAdmFlota" onclick="cambiarTabAdm('flota')">Flota</button>
+      <button class="adm-tab-btn" id="tabAdmPermisos" onclick="cambiarTabAdm('permisos')">Permisos</button>
+    </div>
+    <div id="admOkMsg" class="ok-msg hidden"></div>
+    <div id="admError" class="alert-msg hidden"></div>
+    <div id="vistaAdmBidones"></div>
+    <div id="vistaAdmCupones" class="hidden"></div>
+    <div id="vistaAdmFlota" class="hidden"></div>
+    <div id="vistaAdmPermisos" class="hidden"></div>
+  </div>
+</div>
+
+<div id="modalExcepcion" class="modal-overlay">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h3 style="font-size:16.5px; color:#b45309;">Carga Fuera de Autorizados (ADM)</h3>
+      <button onclick="cerrarModalExcepcion()" style="border:none; cursor:pointer;">✕</button>
+    </div>
+    <div class="form-row-2">
+      <div class="form-group">
+        <label>Patente / Dominio</label>
+        <input type="text" id="excDominio" placeholder="Ej: ABC123" style="text-transform:uppercase;">
+      </div>
+      <div class="form-group">
+        <label>DNI Beneficiario</label>
+        <input type="number" id="excDni" placeholder="Ej: 12345678">
+      </div>
+    </div>
+    <div class="form-row-2">
+      <div class="form-group">
+        <label>Litros</label>
+        <input type="number" step="0.01" id="excLitros" placeholder="0.00">
+      </div>
+      <div class="form-group">
+        <label>Precio / Litro ($)</label>
+        <input type="number" step="0.01" id="excPrecio" placeholder="0.00">
+      </div>
+    </div>
+    <div class="form-row-2">
+      <div class="form-group">
+        <label>N° Remito</label>
+        <input type="text" id="excRemito" placeholder="Ej: 0001-000123">
+      </div>
+      <div class="form-group">
+        <label>Kilometraje</label>
+        <input type="number" id="excKm" placeholder="Ej: 125000">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Motivo / Autorización</label>
+      <input type="text" id="excMotivo" placeholder="Ej: Reemplazo unidad">
+    </div>
+    <label class="check-row">
+      <input type="checkbox" id="excPasaDescuento">
+      <span>Pasa a descuento</span>
+    </label>
+    <div id="excError" class="alert-msg hidden"></div>
+    <button class="btn-primary" style="background:#d97706;" id="btnGuardarExcepcion" onclick="guardarExcepcion()">
+      <span>Registrar Carga Excepcional</span>
+    </button>
+  </div>
+</div>
+
+<script>
+  const BIO_STORAGE_KEY = "control_combustible_bio_v1";
+  let usuarioActual = null;
+  let esAdminActual = false;
+  let periodosData = [];
+  let quincenasAnterioresData = [];
+  let indiceMes = 0;
+  let modoActual = "q1";
+  let dniTemporal = "";
+  let tipoCargaReloj = "MOVIL";
+  let qrTimerInterval = null;
+  let qrExpiraEnMs = 0;
+  let cronometroActivoEnCurso = false;
+
+  function mostrarError(msg) {
+    const el = document.getElementById("authError");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+  }
+
+  function limpiarError() {
+    document.getElementById("authError").classList.add("hidden");
+  }
+
+  function setLoader(activo, btnId) {
+    const loader = document.getElementById("authLoader");
+    if (loader) loader.classList.toggle("hidden", !activo);
+
+    ["btnIngresarHuellaInicio", "btnConsultarDni", "btnEjecutarLogin", "btnGuardarRegistro", "btnEjecutarReset", "inputDni"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.disabled = !!activo;
+    });
+
+    let overlay = document.getElementById("overlayCargandoSistema");
+    if (activo) {
+      if (!overlay) {
+        overlay = document.createElement("div");
+        overlay.id = "overlayCargandoSistema";
+        overlay.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(22,78,85,0.86);display:flex;align-items:center;justify-content:center;padding:24px;";
+        overlay.innerHTML = `
+          <div style="background:#fff;border-radius:16px;padding:24px 22px;max-width:300px;width:100%;text-align:center;box-shadow:0 12px 30px rgba(0,0,0,0.25);">
+            <div id="spinnerIngresoAnimado" style="width:42px;height:42px;margin:0 auto 14px;border:4px solid #e2e8f0;border-top-color:#f57c00;border-radius:50%;"></div>
+            <div style="font-size:16px;font-weight:700;color:#164e55;">${btnId === "btnIngresarHuellaInicio" ? "Ingresando al sistema..." : "Verificando datos..."}</div>
+            <div style="font-size:13px;color:#64748b;margin-top:6px;">Conectando con la base de datos, por favor espera.</div>
+          </div>`;
+        document.body.appendChild(overlay);
+        const sp = document.getElementById("spinnerIngresoAnimado");
+        if (sp && sp.animate) sp.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], { duration: 800, iterations: Infinity });
+      }
+      overlay.style.display = "flex";
+    } else if (overlay) {
+      overlay.style.display = "none";
+    }
+  }
+
+  function leerConfigBiometria() {
+    try {
+      const raw = localStorage.getItem(BIO_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function guardarConfigBiometria(obj) {
+    try {
+      localStorage.setItem(BIO_STORAGE_KEY, JSON.stringify(obj));
+    } catch (e) {}
+  }
+
+  function olvidarHuellaDispositivo() {
+    try {
+      localStorage.removeItem(BIO_STORAGE_KEY);
+    } catch (e) {}
+    actualizarUIHuellaDigital();
+  }
+
+  function actualizarUIHuellaDigital() {
+    const cfg = leerConfigBiometria();
+    const banner = document.getElementById("bioGuardadoBanner");
+    const textoBanner = document.getElementById("bioGuardadoTexto");
+    const btnInicio = document.getElementById("btnIngresarHuellaInicio");
+    const inputDni = document.getElementById("inputDni");
+
+    const tieneBio = !!(cfg && cfg.dni && cfg.tokenAcceso);
+    if (banner) banner.classList.toggle("hidden", !tieneBio);
+    if (btnInicio) btnInicio.classList.toggle("hidden", !tieneBio);
+    if (tieneBio && textoBanner) {
+      textoBanner.textContent = `Huella obligatoria activa · DNI ${cfg.dni}`;
+    }
+    if (tieneBio && inputDni && !inputDni.value.trim()) {
+      inputDni.value = cfg.dni;
+    }
+  }
+
+  // Callback llamado desde la APK Android Studio (BiometricPrompt)
+  window.onAndroidBiometricResult = function(exito, mensajeError) {
+    if (!exito) {
+      setLoader(false, "btnIngresarHuellaInicio");
+      mostrarError(mensajeError || "Acceso bloqueado: validá tu huella para ingresar.");
+      return;
+    }
+    ejecutarLoginConCredencialVinculada();
+  };
+
+  function solicitarHuellaObligatoria() {
+    limpiarError();
+    const cfg = leerConfigBiometria();
+    if (!cfg || !cfg.dni || !cfg.tokenAcceso) {
+      mostrarError("Primero ingresá con DNI y contraseña para vincular tu huella.");
+      return;
+    }
+
+    if (window.AndroidBiometric && typeof window.AndroidBiometric.authenticate === "function") {
+      setLoader(true, "btnIngresarHuellaInicio");
+      window.AndroidBiometric.authenticate(String(cfg.dni));
+      if (typeof window.AndroidBiometric.pollResult === "function") {
+        const timerBio = setInterval(() => {
+          try {
+            const res = JSON.parse(window.AndroidBiometric.pollResult());
+            if (res.status === "SUCCESS") {
+              clearInterval(timerBio);
+              window.onAndroidBiometricResult(true, "");
+            } else if (res.status === "ERROR") {
+              clearInterval(timerBio);
+              window.onAndroidBiometricResult(false, res.message);
+            }
+          } catch (e) {}
+        }, 250);
+      }
+      return;
+    }
+
+    if (window.PublicKeyCredential && navigator.credentials && navigator.credentials.get && window.isSecureContext) {
+      setLoader(true, "btnIngresarHuellaInicio");
+      const challenge = new Uint8Array(32);
+      window.crypto.getRandomValues(challenge);
+      navigator.credentials.get({
+        publicKey: {
+          challenge: challenge,
+          userVerification: "required",
+          timeout: 25000
+        }
+      }).then(() => {
+        ejecutarLoginConCredencialVinculada();
+      }).catch(() => {
+        setLoader(false, "btnIngresarHuellaInicio");
+        mostrarError("La verificación biométrica fue cancelada o no coincidió.");
+      });
+      return;
+    }
+
+    mostrarError("La validación biométrica debe realizarse desde la APK en el dispositivo.");
+  }
+
+  function ejecutarLoginConCredencialVinculada() {
+    const cfg = leerConfigBiometria();
+    if (!cfg || !cfg.dni || !cfg.tokenAcceso) {
+      setLoader(false, "btnIngresarHuellaInicio");
+      mostrarError("No hay credenciales vinculadas en este dispositivo.");
+      return;
+    }
+
+    let passGuardada = "";
+    try {
+      passGuardada = decodeURIComponent(escape(atob(cfg.tokenAcceso)));
+    } catch (e) {
+      passGuardada = "";
+    }
+
+    if (!passGuardada) {
+      setLoader(false, "btnIngresarHuellaInicio");
+      mostrarError("Ingresá con tu contraseña para actualizar la vinculación.");
+      return;
+    }
+
+    dniTemporal = String(cfg.dni);
+    google.script.run
+      .withSuccessHandler(res => {
+        setLoader(false, "btnIngresarHuellaInicio");
+        if (res && res.ok) renderizarDashboard(res);
+        else mostrarError((res && res.mensaje) || "No se pudo iniciar sesión.");
+      })
+      .withFailureHandler(err => {
+        setLoader(false, "btnIngresarHuellaInicio");
+        mostrarError("Error de conexión: " + (err && err.message ? err.message : err));
+      })
+      .iniciarSesion(dniTemporal, passGuardada);
+  }
+
+  function consultarDni() {
+    limpiarError();
+    const dni = document.getElementById("inputDni").value.trim();
+    if (!dni) return mostrarError("Por favor ingresa tu DNI.");
+    dniTemporal = dni;
+    setLoader(true, "btnConsultarDni");
+
+    google.script.run
+      .withSuccessHandler(res => {
+        setLoader(false, "btnConsultarDni");
+        if (!res) return mostrarError("Error al verificar DNI.");
+        if (res.status === "BAJA") return mostrarError(res.mensaje || "Cuenta en BAJA.");
+        if (res.status === "NUEVO") {
+          document.getElementById("stepDni").classList.add("hidden");
+          document.getElementById("stepRegistro").classList.remove("hidden");
+        } else if (res.status === "EXISTENTE") {
+          document.getElementById("stepDni").classList.add("hidden");
+          document.getElementById("stepLogin").classList.remove("hidden");
+          document.getElementById("loginCorreoHint").textContent = "Correo asociado: " + (res.correo || "");
+        } else {
+          mostrarError(res.mensaje || "DNI no habilitado.");
+        }
+      })
+      .withFailureHandler(err => {
+        setLoader(false, "btnConsultarDni");
+        mostrarError("Error: " + (err && err.message ? err.message : err));
+      })
+      .verificarDNI(dni);
+  }
+
+  function guardarRegistro() {
+    limpiarError();
+    const correo = document.getElementById("regCorreo").value.trim();
+    const pass = document.getElementById("regPass").value.trim();
+    if (!correo || !pass) return mostrarError("Completa correo y contraseña.");
+    setLoader(true, "btnGuardarRegistro");
+
+    google.script.run
+      .withSuccessHandler(res => {
+        setLoader(false, "btnGuardarRegistro");
+        if (res && res.ok) {
+          guardarConfigBiometria({
+            dni: String(dniTemporal),
+            correo: correo,
+            tokenAcceso: btoa(unescape(encodeURIComponent(pass))),
+            vinculadoEn: Date.now()
+          });
+          actualizarUIHuellaDigital();
+          renderizarDashboard(res);
+        } else {
+          mostrarError((res && res.mensaje) || "No se pudo registrar.");
+        }
+      })
+      .withFailureHandler(err => {
+        setLoader(false, "btnGuardarRegistro");
+        mostrarError("Error: " + (err && err.message ? err.message : err));
+      })
+      .registrarUsuario(dniTemporal, correo, pass);
+  }
+
+  function ejecutarLogin() {
+    limpiarError();
+    const pass = document.getElementById("loginPass").value;
+    if (!String(pass || "").trim()) return mostrarError("Ingresa tu contraseña.");
+    setLoader(true, "btnEjecutarLogin");
+
+    google.script.run
+      .withSuccessHandler(res => {
+        setLoader(false, "btnEjecutarLogin");
+        if (res && res.ok) {
+          guardarConfigBiometria({
+            dni: String(dniTemporal),
+            correo: (res.usuario && res.usuario.correo) || "",
+            tokenAcceso: btoa(unescape(encodeURIComponent(pass))),
+            vinculadoEn: Date.now()
+          });
+          actualizarUIHuellaDigital();
+          renderizarDashboard(res);
+        } else {
+          mostrarError((res && res.mensaje) || "Contraseña incorrecta.");
+        }
+      })
+      .withFailureHandler(err => {
+        setLoader(false, "btnEjecutarLogin");
+        mostrarError("Error: " + (err && err.message ? err.message : err));
+      })
+      .iniciarSesion(dniTemporal, pass);
+  }
+
+  function abrirResetPassword() {
+    limpiarError();
+    document.getElementById("stepLogin").classList.add("hidden");
+    document.getElementById("stepReset").classList.remove("hidden");
+    document.getElementById("resetDni").value = dniTemporal || "";
+  }
+
+  function ejecutarResetPassword() {
+    limpiarError();
+    const dni = document.getElementById("resetDni").value.trim();
+    const correo = document.getElementById("resetCorreo").value.trim();
+    const nuevaPass = document.getElementById("resetPass").value.trim();
+    if (!dni || !correo || !nuevaPass) return mostrarError("Completa todos los campos.");
+    setLoader(true, "btnEjecutarReset");
+
+    google.script.run
+      .withSuccessHandler(res => {
+        setLoader(false, "btnEjecutarReset");
+        if (res && res.ok) renderizarDashboard(res);
+        else mostrarError((res && res.mensaje) || "No se pudo restablecer.");
+      })
+      .withFailureHandler(err => {
+        setLoader(false, "btnEjecutarReset");
+        mostrarError("Error: " + (err && err.message ? err.message : err));
+      })
+      .restablecerPassword(dni, correo, nuevaPass);
+  }
+
+  function volverDni() {
+    limpiarError();
+    document.getElementById("stepRegistro").classList.add("hidden");
+    document.getElementById("stepLogin").classList.add("hidden");
+    document.getElementById("stepReset").classList.add("hidden");
+    document.getElementById("stepDni").classList.remove("hidden");
+    actualizarUIHuellaDigital();
+  }
+
+  function cerrarSesion() {
+    usuarioActual = null;
+    esAdminActual = false;
+    document.getElementById("dashboardScreen").classList.add("hidden");
+    document.getElementById("authScreen").classList.remove("hidden");
+    document.getElementById("loginPass").value = "";
+    volverDni();
+  }
+
+  function formatearLitros(num) {
+    return Number(num || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " L";
+  }
+
+  function formatearMoneda(num) {
+    return "$ " + Number(num || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function renderizarDashboard(data) {
+    usuarioActual = data.usuario;
+    esAdminActual = !!data.esAdmin;
+    periodosData = data.periodos || [];
+    quincenasAnterioresData = data.quincenasAnteriores || [];
+    indiceMes = 0;
+
+    document.getElementById("authScreen").classList.add("hidden");
+    document.getElementById("dashboardScreen").classList.remove("hidden");
+    document.getElementById("btnAbrirPanelAdm").classList.toggle("hidden", !esAdminActual);
+    document.getElementById("btnAbrirExcepcion").classList.toggle("hidden", !esAdminActual);
+
+    document.getElementById("lblNombreUsuario").textContent = usuarioActual.nombre || "USUARIO";
+    document.getElementById("lblPatenteBadge").textContent = (usuarioActual.patentes && usuarioActual.patentes[0]) || "SIN PATENTE";
+    document.getElementById("lblDniResaltado").textContent = `DNI ${usuarioActual.dni}`;
+    document.getElementById("lblCombustibleHeader").textContent = usuarioActual.estado || "ACTIVO";
+    document.getElementById("lblKmHeader").textContent = `· ${Number(usuarioActual.ultimoKm || 0).toLocaleString("es-AR")} km`;
+
+    const pend = Number(usuarioActual.litrosRestantes || 0);
+    const aut = Number(usuarioActual.litrosAutorizados || 0);
+    document.getElementById("valPendienteCargar").textContent = formatearLitros(pend);
+    document.getElementById("barraPendiente").style.width = (aut > 0 ? Math.min(100, (pend / aut) * 100) : 0) + "%";
+    document.getElementById("valAutorizadosMarker").textContent = `Autorizado (E): ${formatearLitros(aut)}`;
+    document.getElementById("valKmTotalesMarker").textContent = `Km entre cargas: ${Number(usuarioActual.kmRecorridosTotal || 0).toLocaleString("es-AR")} km`;
+
+    pintarPeriodoActual();
+  }
+
+  function refrescarPanel() {
+    if (!usuarioActual || !usuarioActual.dni) return;
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res && res.ok) renderizarDashboard(res);
+      })
+      .obtenerDatosPorDni(usuarioActual.dni);
+  }
+
+  function cambiarMes(delta) {
+    const nuevo = indiceMes + delta;
+    if (nuevo >= 0 && nuevo < periodosData.length) {
+      indiceMes = nuevo;
+      pintarPeriodoActual();
+    }
+  }
+
+  function seleccionarModo(m) {
+    modoActual = m;
+    document.getElementById("btnModoQ1").classList.toggle("active", m === "q1");
+    document.getElementById("btnModoQ2").classList.toggle("active", m === "q2");
+    document.getElementById("btnModoMes").classList.toggle("active", m === "mes");
+    pintarPeriodoActual();
+  }
+
+  function pintarPeriodoActual() {
+    const lista = document.getElementById("timelineLista");
+    lista.innerHTML = "";
+    if (!periodosData.length) return;
+    const mesObj = periodosData[indiceMes];
+    const bloque = mesObj[modoActual] || mesObj.mes;
+    document.getElementById("lblMesSeleccionado").textContent = mesObj.nombreMes;
+    document.getElementById("lblResumenTitulo").textContent = `${bloque.titulo} (${bloque.subtitulo})`;
+    document.getElementById("valCantRemitosP").textContent = `${bloque.cantidadRemitos} remitos`;
+    document.getElementById("valMontoP").textContent = formatearMoneda(bloque.totalMonto || 0);
+    document.getElementById("valTotalPagarArriba").textContent = formatearMoneda((bloque.totalMonto || 0) - (bloque.totalMontoCupon || 0));
+    document.getElementById("valLitrosP").textContent = formatearLitros(bloque.totalLitros || 0);
+    (bloque.items || []).forEach(item => {
+      lista.innerHTML += `<div class="timeline-item"><div class="timeline-dot">•</div><div class="item-left"><h4>${item.combustible}</h4><span class="remito-tag">Remito: ${item.remito} · ${item.dominio}</span><p>${formatearLitros(item.litros)}</p></div><div class="item-right"><span class="date">${item.fechaStr || ""}</span></div></div>`;
+    });
+  }
+
+  function abrirModalQR() {
+    if (!usuarioActual) return;
+    document.getElementById("modalQR").style.display = "flex";
+  }
+  function cerrarModalQR() {
+    if (qrTimerInterval) clearInterval(qrTimerInterval);
+    document.getElementById("modalQR").style.display = "none";
+  }
+  function iniciarCuentaRegresivaQR() {
+    if (!usuarioActual) return;
+    let seg = 15;
+    document.getElementById("qrCountdownBox").classList.remove("hidden");
+    document.getElementById("qrSegundosTexto").textContent = seg + "s";
+    if (qrTimerInterval) clearInterval(qrTimerInterval);
+    qrTimerInterval = setInterval(() => {
+      seg--;
+      document.getElementById("qrSegundosTexto").textContent = Math.max(0, seg) + "s";
+      if (seg <= 0) clearInterval(qrTimerInterval);
+    }, 1000);
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res && res.ok) {
+          document.getElementById("qrStage").innerHTML = `<strong>PATENTE: ${res.dominio}</strong> · DNI ${res.dni}`;
+          document.getElementById("qrTokenTexto").textContent = "Código: " + res.token;
+        }
+      })
+      .generarTokenReloj15s(usuarioActual.dni, "", tipoCargaReloj, 0, 0);
+  }
+  function seleccionarTipoCargaReloj(t) { tipoCargaReloj = t; }
+  function abrirModalFotoUsuario() { if (usuarioActual && usuarioActual.foto) { document.getElementById("imgFotoZoom").src = usuarioActual.foto; document.getElementById("modalFotoUsuario").style.display = "flex"; } }
+  function cerrarModalFotoUsuario() { document.getElementById("modalFotoUsuario").style.display = "none"; }
+  function abrirModalAdm() { if (esAdminActual) document.getElementById("modalAdm").style.display = "flex"; }
+  function cerrarModalAdm() { document.getElementById("modalAdm").style.display = "none"; }
+  function abrirModalExcepcion() { if (esAdminActual) document.getElementById("modalExcepcion").style.display = "flex"; }
+  function cerrarModalExcepcion() { document.getElementById("modalExcepcion").style.display = "none"; }
+
+  window.addEventListener("DOMContentLoaded", function() {
+    actualizarUIHuellaDigital();
+  });
+</script>
+</body>
+</html>
