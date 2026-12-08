@@ -4,32 +4,40 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Base del surtidor -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M29,74 L63,74 A1.5,1.5 0 0,1 64.5,75.5 L64.5,78.5 A1.5,1.5 0 0,1 63,80 L29,80 A1.5,1.5 0 0,1 27.5,78.5 L27.5,75.5 A1.5,1.5 0 0,1 29,74 Z" />
-    <!-- Cuerpo principal -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M36,28 L56,28 A5,5 0 0,1 61,33 L61,75 L31,75 L31,33 A5,5 0 0,1 36,28 Z" />
-    <!-- Pantalla naranja -->
+    <!-- Marco naranja -->
     <path
         android:fillColor="#f57c00"
-        android:pathData="M38,34 L54,34 A2.5,2.5 0 0,1 56.5,36.5 L56.5,48.5 A2.5,2.5 0 0,1 54,51 L38,51 A2.5,2.5 0 0,1 35.5,48.5 L35.5,36.5 A2.5,2.5 0 0,1 38,34 Z" />
-    <!-- Indicador en pantalla -->
+        android:pathData="M27,18 L81,18 A9,9 0 0,1 90,27 L90,81 A9,9 0 0,1 81,90 L27,90 A9,9 0 0,1 18,81 L18,27 A9,9 0 0,1 27,18 Z" />
+    <!-- Centro claro para contraste de la sombra negra -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M40.5,41 L51.5,41 A1.5,1.5 0 0,1 53,42.5 L53,42.5 A1.5,1.5 0 0,1 51.5,44 L40.5,44 A1.5,1.5 0 0,1 39,42.5 L39,42.5 A1.5,1.5 0 0,1 40.5,41 Z" />
-    <!-- Manguera -->
+        android:fillColor="#F1F5F7"
+        android:pathData="M29,21.5 L79,21.5 A7.5,7.5 0 0,1 86.5,29 L86.5,79 A7.5,7.5 0 0,1 79,86.5 L29,86.5 A7.5,7.5 0 0,1 21.5,79 L21.5,29 A7.5,7.5 0 0,1 29,21.5 Z" />
+    <!-- Base del surtidor (negro) -->
+    <path
+        android:fillColor="#111827"
+        android:pathData="M29,73 L62,73 A1.5,1.5 0 0,1 63.5,74.5 L63.5,77.5 A1.5,1.5 0 0,1 62,79 L29,79 A1.5,1.5 0 0,1 27.5,77.5 L27.5,74.5 A1.5,1.5 0 0,1 29,73 Z" />
+    <!-- Cuerpo principal del surtidor (negro) -->
+    <path
+        android:fillColor="#111827"
+        android:pathData="M36,29 L55,29 A5,5 0 0,1 60,34 L60,74 L31,74 L31,34 A5,5 0 0,1 36,29 Z" />
+    <!-- Ventana calada en la pantalla -->
+    <path
+        android:fillColor="#F1F5F7"
+        android:pathData="M38,35 L53,35 A2.2,2.2 0 0,1 55.2,37.2 L55.2,48.8 A2.2,2.2 0 0,1 53,51 L38,51 A2.2,2.2 0 0,1 35.8,48.8 L35.8,37.2 A2.2,2.2 0 0,1 38,35 Z" />
+    <!-- Barra naranja -->
+    <path
+        android:fillColor="#f57c00"
+        android:pathData="M40,41.5 L51,41.5 A1.5,1.5 0 0,1 52.5,43 L52.5,43 A1.5,1.5 0 0,1 51,44.5 L40,44.5 A1.5,1.5 0 0,1 38.5,43 L38.5,43 A1.5,1.5 0 0,1 40,41.5 Z" />
+    <!-- Manguera negra -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#FFFFFF"
+        android:strokeColor="#111827"
         android:strokeWidth="4.2"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M61,47 L65,47 Q69,47 69,51 L69,68 A5.5,5.5 0 0,0 80,68 L80,44 Q80,40 77,37 L72,32" />
-    <!-- Pico del surtidor -->
+        android:pathData="M60,47 L64,47 Q68,47 68,51 L68,67 A5.5,5.5 0 0,0 79,67 L79,44 Q79,40 76,37 L71,32" />
+    <!-- Pico negro -->
     <path
-        android:fillColor="#f57c00"
-        android:pathData="M68,30 L74,28 L79,34 L73,37 Z" />
+        android:fillColor="#111827"
+        android:pathData="M67,30 L73,28 L78,34 L72,37 Z" />
 </vector>
