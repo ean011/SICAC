@@ -32,8 +32,10 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private lateinit var progressBar: ProgressBar
+    private lateinit var loadingOverlay: LinearLayout
     private lateinit var errorContainer: LinearLayout
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
+    private var initialLoadDone: Boolean = false
 
     @Volatile
     private var bioStatus: String = "IDLE"
@@ -187,11 +189,17 @@ class MainActivity : AppCompatActivity() {
 
         webView = findViewById(R.id.webView)
         progressBar = findViewById(R.id.progressBar)
+        loadingOverlay = findViewById(R.id.loadingOverlay)
         errorContainer = findViewById(R.id.errorContainer)
         val retryButton: Button = findViewById(R.id.btnRetry)
 
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+
         retryButton.setOnClickListener {
             errorContainer.visibility = View.GONE
+            loadingOverlay.alpha = 1f
+            loadingOverlay.visibility = View.VISIBLE
+            initialLoadDone = false
             webView.visibility = View.VISIBLE
             webView.reload()
         }
@@ -244,14 +252,28 @@ class MainActivity : AppCompatActivity() {
                 error: WebResourceError?
             ) {
                 if (request?.isForMainFrame == true) {
+                    ocultarSplashInicial()
                     webView.visibility = View.GONE
                     errorContainer.visibility = View.VISIBLE
                 }
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                ocultarBannerGoogle(view)
+                view?.postDelayed({ ocultarBannerGoogle(view) }, 400)
+                ocultarSplashInicial()
             }
         }
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                if (newProgress >= 15) {
+                    ocultarBannerGoogle(view)
+                }
+                if (newProgress >= 90) {
+                    ocultarSplashInicial()
+                }
                 if (newProgress < 100) {
                     progressBar.visibility = View.VISIBLE
                     progressBar.progress = newProgress
@@ -291,9 +313,33 @@ class MainActivity : AppCompatActivity() {
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)
+            ocultarSplashInicial()
         } else {
             webView.loadUrl(appUrl)
         }
+    }
+
+    private fun ocultarSplashInicial() {
+        if (initialLoadDone) return
+        initialLoadDone = true
+        loadingOverlay.animate()
+            .alpha(0f)
+            .setDuration(180)
+            .withEndAction { loadingOverlay.visibility = View.GONE }
+            .start()
+    }
+
+    private fun ocultarBannerGoogle(targetView: WebView?) {
+        val wv = targetView ?: return
+        val currentUrl = wv.url ?: ""
+        if (!currentUrl.contains("script.google.com")) return
+        val js = "(function(){if(!document.getElementById('gas-hide-banner-style')){var st=document.createElement('style');st.id='gas-hide-banner-style';st.textContent='#warning,.warning-bar,.warning-banner-bar,.warning-banner,#warning-bar-table>tbody>tr:first-child:not(:last-child){display:none!important;height:0!important;max-height:0!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;overflow:hidden!important;visibility:hidden!important;}html,body,#warning-bar-table,iframe#sandboxFrame{height:100%!important;margin:0!important;padding:0!important;}';(document.head||document.documentElement).appendChild(st);}function h(){var els=document.querySelectorAll('#warning,.warning-bar,.warning-banner-bar,.warning-banner');for(var i=0;i<els.length;i++){var el=els[i];el.style.setProperty('display','none','important');var tr=el.closest('tr');if(tr&&!tr.querySelector('#sandboxFrame')){tr.style.setProperty('display','none','important');tr.style.setProperty('height','0px','important');}}var sf=document.getElementById('sandboxFrame');if(sf){sf.style.setProperty('height','100%','important');}}h();if(!window.__gasBannerObserver&&document.documentElement){window.__gasBannerObserver=new MutationObserver(h);window.__gasBannerObserver.observe(document.documentElement,{childList:true,subtree:true});}})();"
+        wv.evaluateJavascript(js, null)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        CookieManager.getInstance().flush()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

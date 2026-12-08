@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Control de Combustible</string>
+    <string name="loading_text">Conectando con Control de Combustible…</string>
     <string name="offline_title">Sin conexión con el servidor</string>
     <string name="offline_subtitle">Verifica tu señal de datos o Wi-Fi para sincronizar con Google Sheets.</string>
     <string name="retry_button">Reintentar</string>
