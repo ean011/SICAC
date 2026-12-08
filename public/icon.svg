@@ -1,6 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="112" fill="#164e55"/>
-  <circle cx="256" cy="256" r="184" fill="#1d6f77" opacity="0.45"/>
-  <path d="M256 108c0 0-108 118-108 198a108 108 0 0 0 216 0c0-80-108-198-108-198z" fill="#ffffff"/>
-  <path d="M256 196c0 0-50 58-50 100a50 50 0 0 0 100 0c0-42-50-100-50-100z" fill="#f57c00"/>
+  <circle cx="256" cy="256" r="190" fill="#1d6f77" opacity="0.35"/>
+  <!-- Base plinth -->
+  <rect x="122" y="368" width="192" height="32" rx="8" fill="#ffffff"/>
+  <!-- Pump body -->
+  <path d="M142 132c0-15.5 12.5-28 28-28h96c15.5 0 28 12.5 28 28v240H142V132z" fill="#ffffff"/>
+  <!-- Display screen -->
+  <rect x="168" y="134" width="100" height="78" rx="12" fill="#f57c00"/>
+  <!-- Gauge / meter detail -->
+  <rect x="184" y="164" width="68" height="14" rx="7" fill="#ffffff"/>
+  <!-- Lower panel accent -->
+  <rect x="176" y="242" width="84" height="12" rx="6" fill="#164e55" opacity="0.22"/>
+  <rect x="176" y="268" width="56" height="12" rx="6" fill="#164e55" opacity="0.22"/>
+  <!-- Fuel hose -->
+  <path d="M294 212h18c15 0 26 11 26 26v92c0 16 12 28 28 28s28-12 28-28V194c0-12-4-23-12-32l-26-30" fill="none" stroke="#ffffff" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Nozzle tip -->
+  <rect x="336" y="120" width="38" height="22" rx="8" transform="rotate(38 355 131)" fill="#f57c00"/>
 </svg>
