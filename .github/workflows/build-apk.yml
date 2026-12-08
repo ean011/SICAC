@@ -8,6 +8,8 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: android-apk
@@ -47,3 +49,15 @@ jobs:
         with:
           name: control-de-combustible-apk
           path: android-apk/app/build/outputs/apk/debug/*.apk
+
+      - name: Publicar APK directo en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk ../Control-de-Combustible.apk
+          cd ..
+          if gh release view v1.0 >/dev/null 2>&1; then
+            gh release upload v1.0 Control-de-Combustible.apk --clobber
+          else
+            gh release create v1.0 Control-de-Combustible.apk --title "Control de Combustible APK" --notes "Instalador Android (.apk) listo para descargar e instalar directamente."
+          fi

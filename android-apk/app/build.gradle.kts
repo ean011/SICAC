@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "com.empresa.combustible"
-        minSdk = 24
+        minSdk = 21
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
@@ -39,4 +39,5 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.activity:activity-ktx:1.9.2")
+    implementation("androidx.biometric:biometric:1.1.0")
 }

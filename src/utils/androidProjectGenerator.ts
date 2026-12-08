@@ -173,7 +173,7 @@ android {
 
     defaultConfig {
         applicationId = "${safePackage}"
-        minSdk = 24
+        minSdk = 21
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
@@ -203,6 +203,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.activity:activity-ktx:1.9.2")
+    implementation("androidx.biometric:biometric:1.1.0")
 }
 `
   );
@@ -216,6 +217,7 @@ dependencies {
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <application
         android:allowBackup="true"
@@ -249,9 +251,11 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -265,6 +269,11 @@ import android.widget.ProgressBar
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricManager.Authenticators
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
 
@@ -272,6 +281,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var errorContainer: LinearLayout
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
+
+    @Volatile
+    private var bioStatus: String = "IDLE"
+
+    @Volatile
+    private var bioError: String = ""
 
     private val appUrl = "${safeUrl.replace('"', ' ')}"
 
@@ -286,6 +301,127 @@ class MainActivity : AppCompatActivity() {
         }
         fileUploadCallback?.onReceiveValue(uris)
         fileUploadCallback = null
+    }
+
+    inner class AndroidBiometricBridge {
+        @JavascriptInterface
+        fun isAvailable(): Boolean {
+            val manager = BiometricManager.from(this@MainActivity)
+            val bioCheck = manager.canAuthenticate(
+                Authenticators.BIOMETRIC_STRONG or Authenticators.BIOMETRIC_WEAK
+            )
+            if (bioCheck == BiometricManager.BIOMETRIC_SUCCESS) {
+                return true
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val credCheck = manager.canAuthenticate(
+                    Authenticators.BIOMETRIC_STRONG or
+                        Authenticators.BIOMETRIC_WEAK or
+                        Authenticators.DEVICE_CREDENTIAL
+                )
+                return credCheck == BiometricManager.BIOMETRIC_SUCCESS
+            }
+            return false
+        }
+
+        @JavascriptInterface
+        fun authenticate(dni: String) {
+            bioStatus = "PENDING"
+            bioError = ""
+            runOnUiThread {
+                lanzarBiometria(dni)
+            }
+        }
+
+        @JavascriptInterface
+        fun pollResult(): String {
+            val status = bioStatus
+            val msg = bioError
+            if (status == "SUCCESS" || status == "ERROR") {
+                bioStatus = "IDLE"
+                bioError = ""
+            }
+            return JSONObject()
+                .put("status", status)
+                .put("message", msg)
+                .toString()
+        }
+    }
+
+    private fun lanzarBiometria(dni: String) {
+        val manager = BiometricManager.from(this)
+        val hasBiometric =
+            manager.canAuthenticate(Authenticators.BIOMETRIC_STRONG or Authenticators.BIOMETRIC_WEAK) ==
+                BiometricManager.BIOMETRIC_SUCCESS
+        val hasDeviceCredential =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                manager.canAuthenticate(
+                    Authenticators.BIOMETRIC_STRONG or
+                        Authenticators.BIOMETRIC_WEAK or
+                        Authenticators.DEVICE_CREDENTIAL
+                ) == BiometricManager.BIOMETRIC_SUCCESS
+
+        if (!hasBiometric && !hasDeviceCredential) {
+            reportarResultadoBiometria(
+                false,
+                "Configura una huella digital o PIN de bloqueo en tu teléfono Android."
+            )
+            return
+        }
+
+        val executor = ContextCompat.getMainExecutor(this)
+        val prompt = BiometricPrompt(
+            this,
+            executor,
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    super.onAuthenticationSucceeded(result)
+                    reportarResultadoBiometria(true, "")
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    super.onAuthenticationError(errorCode, errString)
+                    val msg = if (errorCode == BiometricPrompt.ERROR_USER_CANCELED ||
+                        errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON ||
+                        errorCode == BiometricPrompt.ERROR_CANCELED
+                    ) {
+                        "Validación biométrica cancelada."
+                    } else {
+                        errString.toString()
+                    }
+                    reportarResultadoBiometria(false, msg)
+                }
+            }
+        )
+
+        val promptBuilder = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Validar identidad")
+            .setSubtitle(if (dni.isNotBlank()) "DNI: \$dni" else "Control de Combustible")
+
+        if (hasBiometric) {
+            promptBuilder
+                .setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG or Authenticators.BIOMETRIC_WEAK)
+                .setNegativeButtonText("Cancelar")
+        } else {
+            promptBuilder.setAllowedAuthenticators(
+                Authenticators.BIOMETRIC_STRONG or
+                    Authenticators.BIOMETRIC_WEAK or
+                    Authenticators.DEVICE_CREDENTIAL
+            )
+        }
+
+        prompt.authenticate(promptBuilder.build())
+    }
+
+    private fun reportarResultadoBiometria(exito: Boolean, mensajeError: String) {
+        bioError = mensajeError
+        bioStatus = if (exito) "SUCCESS" else "ERROR"
+
+        val safeMsg = JSONObject.quote(mensajeError)
+        val js = "if (typeof window.onAndroidBiometricResult === 'function') { window.onAndroidBiometricResult(\${if (exito) "true" else "false"}, \$safeMsg); }"
+        webView.post {
+            webView.evaluateJavascript(js, null)
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -322,6 +458,8 @@ class MainActivity : AppCompatActivity() {
             useWideViewPort = true
             loadWithOverviewMode = true
         }
+
+        webView.addJavascriptInterface(AndroidBiometricBridge(), "AndroidBiometric")
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
